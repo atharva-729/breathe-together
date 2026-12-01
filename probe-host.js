@@ -74,7 +74,7 @@
     p = { id, num: joined, color: COLORS[(joined - 1) % COLORS.length], bm: new Motion.BreathMotion(), ptsG: [], ptsY: [], offset: null,
           last: null, info: null, seen: 0, rx: 0, rate: 0, rateT: performance.now() };
     p.el = document.createElement("div"); p.el.className = "pcard"; p.el.style.setProperty("--c", p.color);
-    p.el.innerHTML = `<div class="ph"><b class="nm"></b><span class="meta"></span></div><canvas></canvas>`;
+    p.el.innerHTML = `<div class="ph"><b class="nm"></b><span class="po"></span><span class="meta"></span></div><canvas></canvas>`;
     p.cv = p.el.querySelector("canvas");
     $("phones").appendChild(p.el); phones.set(id, p); $("empty").style.display = "none";
     return p;
@@ -87,7 +87,7 @@
     if (m.i !== "probe") return;
     const p = getPhone(id), now = performance.now();
     p.seen = now; p.last = m;
-    if (m.t === "info") { p.info = { ua: m.ua, iv: m.iv, gyro: m.gyro }; if (take) (take.phones[id] = take.phones[id] || newTakePhone(p)).info = p.info; return; }
+    if (m.t === "info") { p.info = { ua: m.ua, iv: m.iv, gyro: m.gyro, upright: m.upright || null }; if (take) (take.phones[id] = take.phones[id] || newTakePhone(p)).info = p.info; return; }
     if (m.t !== "m" || !m.s || !m.s.length) return;
     // phone time -> laptop time: smallest (arrival - phone send) seen, i.e. clock offset + fastest delivery
     const lastT = m.s[m.s.length - 1][0], off = now - lastT;
@@ -100,10 +100,11 @@
     }
     while (p.ptsG.length && p.ptsG[0][0] < now - 32000) { p.ptsG.shift(); p.ptsY.shift(); }
     p.rx += m.s.length;
+    if (m.po) { p.po = m.po; if (m.po[4] && !p.wasWarn) p.warnings = (p.warnings || 0) + 1; p.wasWarn = !!m.po[4]; }
     if (take) {
       const tp = (take.phones[id] = take.phones[id] || newTakePhone(p));
       tp.name = m.n || tp.name;
-      tp.batches.push([Math.round(now), m.rt == null ? null : m.rt, m.s]);
+      tp.batches.push([Math.round(now), m.rt == null ? null : m.rt, m.s, m.po || null]);
     }
   }
 
@@ -138,7 +139,8 @@
     const data = {
       what: "Breathe Together motion probe: raw phone motion while breathing",
       format: { sample: "[phoneMs, accX, accY, accZ (m/s², incl. gravity), rotAlpha, rotBeta, rotGamma (deg/s)]",
-                batch: "[laptopArrivalMs, roundTripMs, samples[]]", phases: "[laptopMs, 'in'|'out'|'idle']" },
+                batch: "[laptopArrivalMs, roundTripMs, samples[], posture [tiltDeg, backDeg (+ = leaning back), sideDeg, upright 1/0, warned 1/0]]",
+                posture: { maxTiltDeg: C.POSTURE_MAX_TILT_DEG, warnAfterS: C.POSTURE_WARN_S }, phases: "[laptopMs, 'in'|'out'|'idle']" },
       motionDefaults: { lpS: 0.3, baseS: 20, axisWinS: 20 }, savedAt: new Date().toISOString(), takes,
     };
     const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
@@ -163,6 +165,12 @@
       p.el.classList.toggle("stale", stale);
       p.el.querySelector(".meta").textContent = stale ? "not sending" : `${p.rate} samples/s` + (p.info ? (p.info.gyro ? " · gyro" : " · no gyro") : "") +
         (p.last && p.last.rt ? ` · lag ≈ ${Math.round(p.last.rt / 2)} ms` : "");
+      const po = p.po, pe = p.el.querySelector(".po");
+      if (po && !stale) {
+        pe.className = "po " + (po[3] ? "ok" : po[4] ? "warn" : "off");
+        pe.textContent = (po[3] ? `upright ✓ (${po[0]}°)` : Motion.postureText({ ok: false, back: po[1], side: po[2] }).replace(": sit up straight", "") + (po[4] ? " · warned" : "")) +
+          (p.warnings ? ` · ${p.warnings} posture warning${p.warnings > 1 ? "s" : ""}` : "");
+      } else pe.textContent = "";
       plotStrips(p.cv, [{ label: "gravity (tilt)", color: "#5aa8ff", pts: p.ptsG }, { label: "gyroscope", color: "#ff9a5a", pts: p.ptsY }], { now, winMs: 30000, bands: b });
     }
     requestAnimationFrame(draw);

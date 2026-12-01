@@ -67,7 +67,45 @@
     }
   }
 
-  const api = { BreathMotion, mainAxis };
+  // ---------- Posture ----------
+  // Phone flat against the belly, top edge up, sitting upright -> gravity lies (almost) along the phone's long axis.
+  // Upright = that, or a saved "this is my upright" gravity direction (bellies tilt phones). Angles in degrees:
+  //   tilt  total angle away from upright;  back  + leaning back (screen tips to the ceiling), - hunched forward;
+  //   side  rolled to one side.  The sign of y is used so iPhone's flipped axes give the same answer.
+  class Posture {
+    constructor(cfg, ref) { this.c = cfg; this.g = null; this.t = null; this.ref = ref || null; this.ok = true; this.badSince = null; this.lastPing = -1e12; }
+    push(t, acc) {
+      const c = this.c, dt = this.t === null ? 0 : Math.min(0.5, Math.max(0, (t - this.t) / 1000)); this.t = t;
+      const n = Math.hypot(acc[0], acc[1], acc[2]) || 1, u = acc.map((x) => x / n);
+      if (!this.g) this.g = u.slice();
+      const k = dt ? 1 - Math.exp(-dt / c.POSTURE_SMOOTH_S) : 1;
+      for (let i = 0; i < 3; i++) this.g[i] += k * (u[i] - this.g[i]);
+      const m = Math.hypot(this.g[0], this.g[1], this.g[2]) || 1, g = this.g.map((x) => x / m);
+      const sy = g[1] >= 0 ? 1 : -1;
+      const r = this.ref || [0, sy, 0];
+      const tilt = Math.acos(Math.max(-1, Math.min(1, g[0] * r[0] + g[1] * r[1] + g[2] * r[2]))) * DEG;
+      const back = (Math.asin(g[2]) - Math.asin(r[2])) * DEG * sy, side = (Math.asin(g[0]) - Math.asin(r[0])) * DEG;
+      this.ok = this.ok ? tilt <= c.POSTURE_MAX_TILT_DEG : tilt < c.POSTURE_MAX_TILT_DEG - c.POSTURE_HYST_DEG;
+      if (this.ok) this.badSince = null; else if (this.badSince === null) this.badSince = t;
+      const badS = this.badSince === null ? 0 : (t - this.badSince) / 1000;
+      let ping = false;
+      if (badS >= c.POSTURE_WARN_S && t - this.lastPing >= c.POSTURE_REPEAT_S * 1000) { ping = true; this.lastPing = t; }
+      if (this.ok) this.lastPing = -1e12;
+      return { tilt, back, side, ok: this.ok, badS, ping, warn: badS >= c.POSTURE_WARN_S };
+    }
+    setUpright() { if (this.g) { const m = Math.hypot(...this.g); this.ref = this.g.map((x) => x / m); } return this.ref; }
+    clearUpright() { this.ref = null; }
+  }
+  // plain words for a posture reading
+  function postureText(p) {
+    if (p.ok) return "Sitting upright";
+    const a = Math.abs(p.back) >= Math.abs(p.side)
+      ? (p.back > 0 ? `Leaning back ${Math.round(p.back)}°` : `Hunched forward ${Math.round(-p.back)}°`)
+      : `Leaning to one side ${Math.round(Math.abs(p.side))}°`;
+    return a + ": sit up straight";
+  }
+
+  const api = { BreathMotion, mainAxis, Posture, postureText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Motion = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

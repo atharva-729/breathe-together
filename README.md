@@ -14,8 +14,9 @@ Can a phone held against the belly see every breath from its motion sensors, eve
 1. Open the page on a laptop. Scan the QR code with a phone, tap **Start**, allow motion access.
 2. Sit upright and hold the phone flat against your upper belly with your palm, top edge just below the ribs.
 3. The laptop shows a live trace per phone, made two ways: from the gravity direction (accelerometer) and from the gyroscope. Each breath should show as one slow wave.
-4. Optional: **Start guide** shows a 4 s in / 6 s out cue on the laptop and the phones, drawn as bands behind the traces.
-5. **Record a take** with a label (normal, very quiet, deep, guided, holding breath, talking), then **Download all takes** saves every raw motion sample with timing as one JSON file.
+4. The phone checks posture (upright from the motion sensor) and pings if it stays off for more than 5 s. "I'm sitting upright now: use this" saves your own upright.
+5. Optional: **Start guide** shows a 4 s in / 6 s out cue on the laptop and the phones, drawn as bands behind the traces.
+6. **Record a take** with a label (normal, very quiet, deep, guided, holding breath, talking), then **Download all takes** saves every raw motion sample with timing as one JSON file.
 
 ## Guided session (mic version)
 

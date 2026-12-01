@@ -36,6 +36,13 @@
     VOICE_VOTE_M: 3,
     VOICE_HOLD_MS: 400,       // stay "voice" this long after the last voice-like vote (speech has gaps)
 
+    // ---- posture (phone flat against the belly, sitting upright) ------------------------------------------
+    POSTURE_SMOOTH_S: 1,      // gravity smoothing for posture, so the breathing wobble (1-3 deg) doesn't matter
+    POSTURE_MAX_TILT_DEG: 15, // further than this from upright counts as "not sitting upright" ...
+    POSTURE_HYST_DEG: 3,      // ... and it's upright again only below POSTURE_MAX_TILT_DEG - this
+    POSTURE_WARN_S: 5,        // ping after posture has been off this long
+    POSTURE_REPEAT_S: 15,     // ping again this often while it stays off
+
     // ---- network -------------------------------------------------------------------------------------------
     SEND_HZ: 12,              // phone -> host messages a second (each is just two numbers)
     HELLO_MS: 1000,           // host heartbeat (carries the current phase)

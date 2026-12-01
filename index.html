@@ -40,7 +40,8 @@
   #empty { color:var(--dim); text-align:center; padding:40px; border:1px dashed var(--line); border-radius:14px; }
   .pcard { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--c); border-radius:12px; padding:10px 12px; }
   .pcard.stale { opacity:.45; }
-  .pcard .ph { display:flex; gap:10px; align-items:baseline; } .pcard .meta { color:var(--dim); font-size:12px; margin-left:auto; }
+  .pcard .ph { display:flex; gap:10px; align-items:baseline; }
+  .po { font-size:13px; font-weight:700; } .po.ok { color:var(--ok); } .po.off { color:var(--warn); } .po.warn { color:var(--rec); } .pcard .meta { color:var(--dim); font-size:12px; margin-left:auto; }
   .pcard canvas { width:100%; height:300px; display:block; margin-top:6px; }
   ol.how { margin:0; padding-left:18px; font-size:13px; } ol.how li { margin:4px 0; }
   #recInfo { color:var(--rec); font-size:13px; min-height:18px; }
@@ -60,6 +61,7 @@
       <ol class="how">
         <li>Scan the code, tap <b>Start</b>, allow motion access.</li>
         <li>Sit upright. Hold the phone flat against your upper belly with your palm, top edge just below the ribs.</li>
+        <li>The phone checks posture: sit upright until it says so (or tap "use this" if upright reads wrong). It pings if posture stays off for 5 s.</li>
         <li>Breathe. Each breath should show as one wave in the traces.</li>
       </ol>
     </div>
@@ -186,6 +188,12 @@
 </template>
 <template id="v-phone-probe">
 <link rel="stylesheet" href="phone.css">
+<style>
+  .posture { border-width:2px; } .posture.ok { border-color:var(--ok); } .posture.off { border-color:var(--warn); } .posture.warn { border-color:var(--stop); background:#2a1216; }
+  .poword { font-size:20px; font-weight:800; margin-bottom:4px; } .posture.ok .poword { color:var(--ok); } .posture.off .poword { color:var(--warn); } .posture.warn .poword { color:var(--stop); }
+  .posture button { padding:10px; font-size:13px; } .posture #clearUpright { flex:0 0 auto; width:auto; }
+  @keyframes flash { 0%, 50% { background:#5a1420; } 100% { background:#2a1216; } } .posture.flash { animation:flash .8s 2; }
+</style>
 <style> #cv { width:100%; height:260px; display:block; background:#0a0b0e; border-radius:10px; } .cue .word { font-size:32px; } .cue .count { font-size:48px; } </style>
 <div class="link" id="link"><i></i><span id="linkTxt">&ndash;</span></div>
 <h1>Breathe Together &middot; probe</h1>
@@ -201,6 +209,14 @@
   </div>
 </div>
 <div id="main" class="hidden">
+  <div class="card posture" id="posture">
+    <div class="poword" id="poWord">Checking posture&hellip;</div>
+    <div class="small" id="poDetail"></div>
+    <div class="row" style="margin-bottom:0">
+      <button id="setUpright">I'm sitting upright now: use this</button>
+      <button id="clearUpright" class="hidden">Reset</button>
+    </div>
+  </div>
   <div class="card cue"><div class="word" id="cueWord">Breathe normally</div><div class="count" id="cueCount">&nbsp;</div></div>
   <canvas id="cv"></canvas>
   <div class="small" id="stats" style="margin-top:6px"></div>

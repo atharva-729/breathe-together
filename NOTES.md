@@ -61,3 +61,12 @@ The mic version could not catch quiet breathers and cannot hear breathing in at 
   - Each is a 3-D wobble. The breathing axis is found automatically (main direction of the wobble over the last 20 s), so the probe needs no setup.
 - The phone streams raw samples (`[ms, acc x y z, rot alpha beta gamma]`, ~60-100 a second, batched 10 times a second). The laptop recomputes the same signals, so recorded raw data can be reprocessed later with other filters.
 - What to look for in each take: one clear wave per breath, including very quiet breaths; how big a breath is compared with "holding breath" (the hand-drift noise floor); whether gravity or gyro is cleaner; whether talking looks like breathing.
+
+## Posture check (probe)
+
+- Phone flat against the belly, top edge up, sitting upright → gravity lies along the phone's long axis.
+  - Leaning back tips the screen towards the ceiling; hunching forward tips it towards the floor; leaning sideways rolls it.
+  - These are big, steady angles (10–30°). Gravity is smoothed over ~1 s, so the breathing wobble (1–3°) doesn't count.
+- "Upright" is the phone standing vertical by default. "I'm sitting upright now: use this" saves the person's own upright, since a rounder belly tilts the phone. It's saved on that phone.
+- More than 15° from upright counts as off. It pings after 5 s off (chime, vibration on Android, red flash) and again every 15 s while still off. All tunable in `config.js` (`POSTURE_*`).
+- The laptop shows each phone's posture and counts warnings. Recorded takes include posture per batch.
