@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Breathe Together · fake phones (testing)</title>
+<style>body { background:#0b0c10; color:#eef0f6; font:14px/1.5 system-ui, sans-serif; padding:16px; } td { padding:2px 10px; }</style>
+</head>
+<body>
+<h3>Fake phones (testing only)</h3>
+<p>Simulated players that send the same messages as a real phone, through the real relay.<br>
+<code>?r=ROOM&amp;b=0&amp;modes=follow,random</code> · follow = breathes out on every "breathe out" cue; random = breathes out at random times.</p>
+<table id="tbl"></table>
+<script src="../config.js"></script>
+<script src="../relay.js"></script>
+<script>
+(async () => {
+  const C = window.CONFIG, R = window.Relay;
+  const q = new URLSearchParams(location.search);
+  const room = R.cleanRoom(q.get("r")), b = +q.get("b") || 0;
+  const modes = (q.get("modes") || "follow,random").split(",");
+  const T = R.topics(room);
+  const fakes = [];
+  window.__fakes = fakes;
+  for (const [k, mode] of modes.entries()) {
+    const id = "fake" + k + R.newId().slice(0, 4);
+    const f = { id, mode, name: (mode === "follow" ? "Follower" : mode === "random" ? "Random" : mode) + " (fake)", ph: "idle", endAt: 0,
+                lv: 0, out: false, aboveSince: null, wantOut: false, nextFlip: 0, seq: 0, sent: 0 };
+    f.c = await new R.Mqtt(R.BROKERS[b].url, { will: { topic: T.phone(id), payload: JSON.stringify({ t: "bye" }) } }).connect();
+    f.c.subscribe(T.stage);
+    f.c.onmessage = (topic, s) => {
+      const m = JSON.parse(s);
+      if (m.t === "hello" && m.ph && m.ph !== f.ph) { f.ph = m.ph; f.phAt = performance.now(); }
+    };
+    fakes.push(f);
+  }
+  const REACT_MS = 500;   // a person reacting to the cue
+  setInterval(() => {
+    const now = performance.now();
+    for (const f of fakes) {
+      if (f.mode === "follow") f.wantOut = f.ph === "out" && now - f.phAt > REACT_MS && now - f.phAt < C.OUT_S * 1000 - 300;
+      else if (f.mode === "random") { if (now > f.nextFlip) { f.wantOut = !f.wantOut; f.nextFlip = now + 1500 + Math.random() * 4000; } }
+      const target = f.wantOut ? 0.7 + 0.2 * Math.sin(now / 400) : 0;
+      f.lv += (target - f.lv) * 0.4;
+      if (f.out) { if (f.lv < C.OUT_THRESHOLD * C.OUT_RELEASE) { f.out = false; f.aboveSince = null; } }
+      else if (f.lv > C.OUT_THRESHOLD) { if (f.aboveSince === null) f.aboveSince = now; if (now - f.aboveSince > C.OUT_HOLD_MS) f.out = true; }
+      else f.aboveSince = null;
+      f.c.publish(T.phone(f.id), { t: "s", i: "breath", n: f.name, seq: ++f.seq, lv: Math.round(f.lv * 100) / 100, o: f.out ? 1 : 0, st: 2, rt: null });
+      f.sent++;
+    }
+    document.getElementById("tbl").innerHTML = fakes.map((f) => `<tr><td>${f.name}</td><td>${f.ph}</td><td>lv ${f.lv.toFixed(2)}</td><td>${f.out ? "OUT" : ""}</td><td>${f.sent} sent</td></tr>`).join("");
+  }, 1000 / C.SEND_HZ);
+})();
+</script>
+</body>
+</html>

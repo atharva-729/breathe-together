@@ -1,0 +1,11 @@
+.certs/
+__pycache__/
+# never commit audio of any kind
+*.wav
+*.webm
+*.m4a
+*.mp3
+*.pcm
+# local test output and private notes
+tools/out/
+PRIVATE*.md

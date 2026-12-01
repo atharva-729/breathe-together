@@ -1,0 +1,50 @@
+# Notes
+
+## Reused from desk-band (copied, not imported; desk-band is unchanged)
+
+| Here | From desk-band | What |
+|---|---|---|
+| `relay.js` | `docs/play/relay.js` | **Transport.** Tiny MQTT 3.1.1 client over WebSocket, no library. Free public brokers: HiveMQ (`wss://broker.hivemq.com:8884/mqtt`), fallback Mosquitto (`wss://test.mosquitto.org:8081/mqtt`). **No keys, no config, no server of ours.** Rooms = 5-letter codes; topics `<prefix><room>/stage` (host → all), `/p/<id>` (phone → host), `/to/<id>` (host → one phone). Only change: own topic prefix `breathe-tg-q4/v1/`. |
+| `phonelink.js` | `docs/play/phonelink.js` | Phone side of the relay: reads `?r=ROOM&b=BROKER` from the QR link, reconnects, pings the host every 2 s for lag, sends "bye" on close (also as an MQTT will). Added an `onmsg` hook for phase cues. |
+| `host.js` (room, QR, connect, ping/pong, player cards) | `docs/play/stage.js` | Room from the URL hash (reload keeps the room), QR + join link, `connectAny` broker fallback, heartbeat, drop silent phones. |
+| `vendor/qrcode.js` | `docs/play/vendor/qrcode.js` | **QR generation**: qrcode-generator 1.4.4 (MIT), vendored. |
+| `breath.js` (`fft`, `AudioFeatures`, `periodicity`) | `docs/play/flute-core.js` | **Mic pipeline**, unchanged: 1024-sample frames every 512 (~11 ms); per frame the 50–1000 Hz band level (dB) and a voice-pitch periodicity score. |
+| `breath.js` voice rejection | `flute-core.js` `BreathDetector` | desk-band's "blow vs talking" test: a frame is voice-like when periodicity > 0.85 (desk-band measured breath ≈ 0.45, talking 0.94–1.0), vote 3 of 5 frames. Kept, plus a 400 ms hold. |
+| `phone.html` mic start + mic-health restart | `docs/play/flute.html` | getUserMedia with echo cancel / noise suppression / auto gain **off**, ScriptProcessor, iPhone "mic went silent" detection and restart on tap, wake lock. |
+| `phone.css` | `docs/play/phone.css` | Phone look. |
+| `serve.py` | `server.py` (`lan_ip`, cert) | Local HTTPS for phones on the same Wi-Fi. |
+
+New here: calibrated breath meter (`breath.js` `calibrate`, `BreathMeter`), session state machine, scoring, visual and pad (`host.js`), all tunables in `config.js`.
+
+Host sound: desk-band's sounds are a flute and a theremin, so not reused. The pad is new: detuned saws + sine + triangle through one low-pass filter, plus a harmony group (fifth + octave).
+
+## How the breath level works
+
+- Calibration: 3 s quiet → `quietDb` = median band level. 3 s gentle breath → `breathDb` = 70th percentile. Asks again if the breath is less than 6 dB above quiet.
+- Level = (band dB − quiet − 3 dB) / (breath − quiet − 3 dB), clamped 0..1, smoothed (80 ms up, 250 ms down). Voice-like sound reads 0.
+- Breathing out = level > 0.3 for more than 300 ms (released below 0.24).
+- Phone sends `{lv, o}` (+ a state code and its lag) 12 times a second. No audio ever leaves it.
+- Scoring on the host: each sample is shifted back by the phone's one-way lag. The first 0.6 s of each window is skipped (reaction time). Then sync = share of the breathe-out window breathing out − share of the breathe-in window breathing out, clamped 0..1.
+
+## Checkpoints
+
+**Checkpoint 0.** Transport = public MQTT via `relay.js`; it needs no keys. Mic detection = `flute-core.js` features + periodicity. QR/join = `stage.js` + `vendor/qrcode.js`. From this network HiveMQ answers. Mosquitto doesn't (it's only the fallback).
+
+**Checkpoint 1 (headless Chrome with a fake mic, `python tools/e2e.py`).** Real phones not tested yet.
+- Calibration OK on a synthetic quiet + breath sound.
+- Phone level rises on breath and on a softer breath. The host bar follows **~200–250 ms** behind (through the real relay).
+- Talking: a synthetic voice-like tone (140 Hz with harmonics, louder than the breath) reads ~0 and never counts as breathing out. **Still to check on real phones with real talking.**
+
+**Checkpoint 2 (headless, fake phones over the real relay, `python tools/e2e.py --session`, full 2 min, 12 cycles):**
+- Follower (breathes out on every cue, 0.5 s reaction): **sync 89**, 12 of 12 cycles completed.
+- Random (breathes out at random 1.5–5.5 s stretches): **sync 35**, 4 of 12.
+- Fake-mic phone (a looping test sound, unrelated to the rhythm): sync 25, 4 of 12. Group score 50.
+- Phone and host showed the same cue and countdown.
+- Real phones: follower ___ vs random ___ (to fill in).
+
+**Checkpoint 3:** to do on real phones (sound can't be judged headless).
+
+## Testing tools
+
+- `python tools/e2e.py [--session]`: headless Chrome, fake mic from a generated sound (written only to `tools/out/`, gitignored), through the real relay.
+- `tools/fake-phones.html?r=ROOM&b=0&modes=follow,random`: simulated players, handy for trying the host with fewer real phones.

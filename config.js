@@ -1,0 +1,54 @@
+// Every tunable value in Breathe Together lives in this one block. Phone and host both load this file.
+(function (root) {
+  "use strict";
+  root.CONFIG = Object.freeze({
+    // ---- rhythm --------------------------------------------------------------------------------------------
+    IN_S: 4,                  // breathe in (silent)
+    OUT_S: 6,                 // breathe out (gently, into the phone)
+    SESSION_S: 120,           // whole guided session; cycles = floor(SESSION_S / (IN_S + OUT_S))
+
+    // ---- phone: calibration --------------------------------------------------------------------------------
+    CAL_QUIET_S: 3,           // stay quiet
+    CAL_READY_S: 1.5,         // "get ready" pause between quiet and breath
+    CAL_BREATH_S: 3,          // one gentle breath out
+    CAL_BREATH_PCTL: 0.7,     // calibrated breath-out level = this percentile of the breath window (dB)
+    CAL_MIN_SPAN_DB: 6,       // breath must be at least this many dB above quiet, or calibration asks again
+
+    // ---- phone: breath level (0..1) ------------------------------------------------------------------------
+    FLOOR_MARGIN_DB: 3,       // level stays 0 until this many dB above the calibrated quiet level
+    ATTACK_MS: 80,            // smoothing when the level rises
+    RELEASE_MS: 250,          // smoothing when it falls
+    OUT_THRESHOLD: 0.3,       // breath level above this counts towards "breathing out" ...
+    OUT_HOLD_MS: 300,         // ... once held this long
+    OUT_RELEASE: 0.8,         // stays "out" until the level drops below OUT_THRESHOLD * OUT_RELEASE
+    // Talking vs breath (from desk-band's flute): a frame is voice-like when it repeats at a voice pitch.
+    REJECT_VOICE: true,       // voice-like sound reads as 0
+    VOICE_PERIOD_MAX: 0.85,   // periodicity above this = voice-like (breath ~0.45, talking 0.94-1.0 in desk-band)
+    VOICE_VOTE_K: 5,          // voice if at least M of the last K frames were voice-like (~54 ms)
+    VOICE_VOTE_M: 3,
+    VOICE_HOLD_MS: 400,       // stay "voice" this long after the last voice-like vote (speech has gaps)
+
+    // ---- network -------------------------------------------------------------------------------------------
+    SEND_HZ: 12,              // phone -> host messages a second (each is just two numbers)
+    HELLO_MS: 1000,           // host heartbeat (carries the current phase)
+    SILENT_MS: 1500,          // a phone silent this long is shown faded and counts as not breathing
+    GONE_MS: 20000,           // ... and is dropped after this long
+
+    // ---- host: scoring -------------------------------------------------------------------------------------
+    GRACE_S: 0.6,             // skip the first part of each window: reaction time plus relay lag
+    LAG_COMP: true,           // shift each phone's samples back by its measured one-way lag
+    IN_PENALTY: 1.0,          // weight of breathing out during the breathe-in window
+    CYCLE_DONE_MIN: 0.5,      // a cycle counts as "completed" when that player's sync is at least this
+    SCORE_DELAY_MS: 600,      // wait this long after a cycle ends before scoring it (late messages)
+
+    // ---- host: sound ---------------------------------------------------------------------------------------
+    PAD_ROOT_HZ: 110,         // A2
+    PAD_GAIN_MIN: 0.03,       // drone level with no one breathing
+    PAD_GAIN_MAX: 0.32,
+    CUTOFF_MIN_HZ: 250,       // low-pass cutoff with no one breathing ...
+    CUTOFF_MAX_HZ: 2600,      // ... and with everyone at full breath
+    HARMONY_FRACTION: 0.7,    // add the fifth + octave when at least this share of players is breathing out
+    HARMONY_MIN_PLAYERS: 2,   // ... and at least this many of them
+    HARMONY_MIX: 0.5,         // harmony loudness relative to the drone
+  });
+})(typeof window !== "undefined" ? window : globalThis);

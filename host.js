@@ -1,0 +1,324 @@
+// The host screen: makes a room, shows its QR code, lists phones, runs the guided session, scores it,
+// and turns the group's breathing into one visual and one sound.
+// Room, QR and relay code adapted from desk-band (docs/play/stage.js). All tunables are in config.js.
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const R = window.Relay, C = window.CONFIG;
+  const COLORS = ["#5aa8ff", "#ff8a5a", "#3dd6a3", "#c792ff", "#ffc23d", "#ff6b9a", "#6be0ff", "#b8e05a"];
+  const CYC = C.IN_S + C.OUT_S, CYCLES = Math.floor(C.SESSION_S / CYC);
+  const ST = ["joined", "setting up", "ready", "mic off"];
+
+  // ---------- room (from desk-band) ----------
+  const q = new URLSearchParams(location.search);
+  let room = R.cleanRoom(location.hash.slice(1));
+  if (!room) { room = R.newRoom(); history.replaceState(null, "", "#" + room); }   // reload keeps the same room
+  const T = R.topics(room);
+  let client = null, brokerIx = Math.max(0, Math.min(R.BROKERS.length - 1, +q.get("b") || 0));
+  window.__host = { room, players: null, sess: null };
+
+  function showJoin() {
+    const u = new URL("phone.html", location.href);
+    u.hash = ""; u.search = `?r=${room}&b=${brokerIx}`;
+    $("code").textContent = room;
+    $("joinUrl").textContent = u.href;
+    try {
+      const qr = qrcode(0, "M"); qr.addData(u.href); qr.make();
+      $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    } catch { $("qr").textContent = "(QR code didn't load: open the address below on the phone)"; }
+    $("brokerName").textContent = R.BROKERS[brokerIx].name;
+    window.__host.joinUrl = u.href;
+  }
+  showJoin();
+
+  async function connect() {
+    $("relayPill").textContent = "connecting…"; $("relayPill").className = "pill";
+    try {
+      const { client: c, index } = await R.connectAny(brokerIx, {}, (b) => { $("relayPill").textContent = "connecting to " + b.name + "…"; });
+      client = c;
+      if (index !== brokerIx) { brokerIx = index; showJoin(); }
+      c.subscribe(T.phones);
+      c.onmessage = onMessage;
+      c.onclose = () => { client = null; $("relayPill").textContent = "relay lost: reconnecting…"; $("relayPill").className = "pill bad"; setTimeout(connect, 1000); };
+      $("relayPill").textContent = "relay connected · " + R.BROKERS[brokerIx].name; $("relayPill").className = "pill on";
+      hello();
+    } catch (e) {
+      $("relayPill").textContent = "no relay reachable: retrying"; $("relayPill").className = "pill bad";
+      setTimeout(connect, 3000);
+    }
+  }
+  // Heartbeat to every phone, carrying the current phase so phones show the same cue and countdown.
+  function hello() {
+    if (!client || !client.open) return;
+    const ph = phaseNow();
+    client.publish(T.stage, { t: "hello", n: players.size, ph: ph.ph, left: Math.round(ph.left), cyc: ph.cyc, of: CYCLES });
+  }
+  setInterval(hello, C.HELLO_MS);
+
+  // ---------- players ----------
+  const players = new Map();
+  window.__host.players = players;
+  let joined = 0;
+  function getPlayer(id) {
+    let p = players.get(id);
+    if (p) return p;
+    joined++;
+    p = { id, num: joined, color: COLORS[(joined - 1) % COLORS.length], seen: 0, last: null, lv: 0, out: false, silent: false,
+          samples: [], cycles: [], first: null };
+    p.el = document.createElement("div"); p.el.className = "pc"; p.el.style.setProperty("--c", p.color);
+    p.el.innerHTML = `<div class="pc-h"><b class="nm"></b><span class="st"></span><span class="lag"></span></div>` +
+      `<div class="meter"><i></i><div class="thr" style="left:${C.OUT_THRESHOLD * 100}%"></div></div><div class="score"></div>`;
+    p.q = (sel) => p.el.querySelector(sel);
+    $("players").appendChild(p.el);
+    players.set(id, p);
+    $("empty").style.display = "none";
+    return p;
+  }
+  function removePlayer(p) {
+    p.el.remove(); players.delete(p.id);
+    if (!players.size) $("empty").style.display = "";
+  }
+  const nameOf = (p) => (p.last && p.last.n) || `Player ${p.num}`;
+  const active = (p) => !p.silent && p.last && p.last.st === 2;
+
+  function onMessage(topic, s) {
+    const id = topic.slice(topic.lastIndexOf("/") + 1);
+    let m; try { m = JSON.parse(s); } catch { return; }
+    if (m.t === "ping") { if (client) client.publish(T.to(id), { t: "pong", ts: m.ts }); return; }
+    if (m.t === "bye") { const p = players.get(id); if (p && sess.state === "idle") removePlayer(p); else if (p) p.seen = 0; return; }
+    if (m.t !== "s" || m.i !== "breath") return;
+    const p = getPlayer(id), now = performance.now();
+    p.last = m; p.seen = now; p.silent = false;
+    p.lv = +m.lv || 0; p.out = m.o === 1;
+    if (sess.state === "running") {
+      const t = now - (C.LAG_COMP && m.rt ? m.rt / 2 : 0);   // when it happened on the phone, roughly
+      if (p.first === null) p.first = t;
+      p.samples.push([t, m.st === 2 && p.out ? 1 : 0]);
+    }
+  }
+  // fade anyone who stops sending; drop them after a while (only between sessions, so results stay)
+  setInterval(() => {
+    const now = performance.now();
+    for (const p of players.values()) {
+      p.silent = now - p.seen > C.SILENT_MS;
+      if (p.silent) { p.lv = 0; p.out = false; }
+      p.el.classList.toggle("stale", p.silent);
+      if (now - p.seen > C.GONE_MS && sess.state === "idle") removePlayer(p);
+    }
+  }, 100);
+
+  // ---------- session ----------
+  // idle -> running (CYCLES x [breathe in IN_S, breathe out OUT_S]) -> done
+  const sess = { state: "idle", t0: 0, scored: 0, lastPh: null };
+  window.__host.sess = sess;
+  function phaseNow(now = performance.now()) {
+    if (sess.state === "done") return { ph: "done", left: 0, cyc: CYCLES, w: 0 };
+    if (sess.state !== "running") return { ph: "idle", left: 0, cyc: 0, w: 0 };
+    const e = (now - sess.t0) / 1000;
+    if (e >= CYCLES * CYC) return { ph: "done", left: 0, cyc: CYCLES, w: 0 };   // last cycle over, scoring
+    const k = Math.floor(e / CYC), w = e - k * CYC;
+    return w < C.IN_S ? { ph: "in", left: (C.IN_S - w) * 1000, cyc: k + 1, w: w / C.IN_S }
+                      : { ph: "out", left: (CYC - w) * 1000, cyc: k + 1, w: (w - C.IN_S) / C.OUT_S };
+  }
+  function begin() {
+    ensureAudio(); ctx.resume();
+    for (const p of players.values()) { p.samples = []; p.cycles = []; p.first = null; }
+    sess.state = "running"; sess.t0 = performance.now(); sess.scored = 0; sess.lastPh = null;
+    $("end").classList.add("hidden");
+    $("begin").textContent = "Stop";
+    $("joinbox").classList.add("small");
+    hello();
+  }
+  function stop() { sess.state = "idle"; $("begin").textContent = `Begin (${Math.round(CYCLES * CYC / 60 * 10) / 10} min)`; $("joinbox").classList.remove("small"); hello(); }
+  stop();
+
+  // Player sync for one cycle = share of the breathe-out window spent breathing out, minus IN_PENALTY x the share of the
+  // breathe-in window spent breathing out, clamped to 0..1. The first GRACE_S of each window is skipped.
+  function share(samples, a, b) {
+    let n = 0, on = 0;
+    for (const [t, o] of samples) if (t >= a && t < b) { n++; on += o; }
+    return n ? on / n : 0;   // no messages in the window (phone dropped out) counts as not breathing out
+  }
+  function scoreCycle(k) {
+    const inA = sess.t0 + k * CYC * 1000, inB = inA + C.IN_S * 1000, outB = inB + C.OUT_S * 1000, g = C.GRACE_S * 1000;
+    for (const p of players.values()) {
+      if (p.first === null || p.first > inA + g) continue;   // joined after this cycle started: not counted
+      const fin = share(p.samples, inA + g, inB), fout = share(p.samples, inB + g, outB);
+      p.cycles[k] = { sync: Math.max(0, Math.min(1, fout - C.IN_PENALTY * fin)), fin, fout };
+    }
+  }
+  function groupScore() {
+    let sum = 0, n = 0;
+    for (const p of players.values()) for (const c of p.cycles) if (c) { sum += c.sync; n++; }
+    return n ? Math.round((sum / n) * 100) : null;
+  }
+  const playerStats = (p) => {
+    const cs = p.cycles.filter(Boolean);
+    return { done: cs.filter((c) => c.sync >= C.CYCLE_DONE_MIN).length, n: cs.length,
+             sync: cs.length ? Math.round((cs.reduce((a, c) => a + c.sync, 0) / cs.length) * 100) : null };
+  };
+  function finish() {
+    sess.state = "done";
+    const g = groupScore();
+    $("endScore").textContent = g == null ? "–" : g;
+    const rows = [...players.values()].filter((p) => p.cycles.some(Boolean)).map((p) => ({ p, s: playerStats(p) }));
+    rows.sort((a, b) => b.s.sync - a.s.sync);
+    $("endRows").innerHTML = rows.map(({ p, s }) => `<tr><td><span style="color:${p.color}">●</span> ${esc(nameOf(p))}</td><td>${s.done} of ${CYCLES}</td><td>${s.sync}</td></tr>`).join("")
+      || `<tr><td colspan="3" style="text-align:center;color:var(--dim)">No phone took part.</td></tr>`;
+    $("end").classList.remove("hidden");
+    $("begin").textContent = "Begin again";
+    if (client) for (const { p, s } of rows) client.publish(T.to(p.id), { t: "result", sync: s.sync, done: s.done, of: CYCLES, group: g });
+    hello();
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  $("again").onclick = () => { $("end").classList.add("hidden"); stop(); };
+  $("begin").onclick = () => (sess.state === "running" ? stop() : begin());
+
+  function tick() {
+    if (sess.state !== "running") return;
+    const now = performance.now(), ph = phaseNow(now);
+    if (ph.ph !== sess.lastPh) { sess.lastPh = ph.ph; hello(); }   // phase change: tell phones straight away
+    while (sess.scored < CYCLES && now > sess.t0 + (sess.scored + 1) * CYC * 1000 + C.SCORE_DELAY_MS) scoreCycle(sess.scored++);
+    if (sess.scored >= CYCLES) finish();
+  }
+  setInterval(tick, 50);
+
+  // ---------- group state (used by the visual and the sound) ----------
+  let groupLv = 0, harmony = false, grp = { act: [], mean: 0, outs: 0 };
+  function group() {
+    const act = [...players.values()].filter(active);
+    const mean = act.length ? act.reduce((a, p) => a + p.lv, 0) / act.length : 0;
+    const outs = act.filter((p) => p.out).length;
+    harmony = outs >= C.HARMONY_MIN_PLAYERS && outs / Math.max(1, act.length) >= C.HARMONY_FRACTION;
+    groupLv += (mean - groupLv) * 0.25;   // a little smoothing on top of the phones' own
+    return (grp = { act, mean, outs });
+  }
+  // on a timer, not the animation frame, so the sound keeps following when the tab is in the background
+  setInterval(() => { group(); soundUpdate(); }, 33);
+
+  // ---------- sound: a soft pad whose loudness and brightness follow the group's breath ----------
+  let ctx = null, master = null, pad = null;
+  function ensureAudio() {
+    if (ctx) return ctx;
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+    master = ctx.createGain(); master.gain.value = volume();
+    const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+    const f0 = C.PAD_ROOT_HZ, t = ctx.currentTime;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = C.CUTOFF_MIN_HZ; lp.Q.value = 0.7;
+    const body = ctx.createGain(); body.gain.value = C.PAD_GAIN_MIN;
+    const harm = ctx.createGain(); harm.gain.value = 0;
+    const osc = (type, f, det, out, g = 1) => {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det;
+      const gg = ctx.createGain(); gg.gain.value = g; o.connect(gg); gg.connect(out); o.start(t); return o;
+    };
+    // drone: root and octave, two slightly detuned saws for width, a sine underneath
+    osc("sawtooth", f0, -7, lp, 0.5); osc("sawtooth", f0, 7, lp, 0.5); osc("sine", f0 / 2, 0, lp, 0.8); osc("triangle", f0 * 2, 3, lp, 0.4);
+    // harmony: the fifth above the octave and the next octave, through the same filter
+    osc("triangle", f0 * 3, 0, harm, 0.6); osc("sine", f0 * 4, 4, harm, 0.5); osc("triangle", f0 * 1.5, -4, harm, 0.4);
+    harm.connect(lp); lp.connect(body); body.connect(master);
+    // slow movement in the filter so the drone breathes even when the room is still
+    const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 0.07; lfoG.gain.value = 60;
+    lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start(t);
+    pad = { lp, body, harm };
+    return ctx;
+  }
+  const volume = () => { const v = +$("vol").value / 100; return 1.1 * v * v; };
+  $("vol").oninput = () => { if (master) master.gain.setTargetAtTime(volume(), ctx.currentTime, 0.05); };
+  $("soundBtn").onclick = async () => {
+    const fresh = !ctx;
+    ensureAudio();
+    if (!fresh && ctx.state === "running") await ctx.suspend(); else await ctx.resume();
+  };
+  function soundUpdate() {
+    if (!pad) return;
+    const t = ctx.currentTime, g = Math.max(0, Math.min(1, groupLv));
+    pad.body.gain.setTargetAtTime(C.PAD_GAIN_MIN + (C.PAD_GAIN_MAX - C.PAD_GAIN_MIN) * g, t, 0.12);
+    pad.lp.frequency.setTargetAtTime(C.CUTOFF_MIN_HZ * Math.pow(C.CUTOFF_MAX_HZ / C.CUTOFF_MIN_HZ, g), t, 0.12);
+    pad.harm.gain.setTargetAtTime(harmony ? C.HARMONY_MIX * (0.6 + 0.4 * g) : 0, t, harmony ? 0.25 : 0.4);
+  }
+
+  // ---------- visual ----------
+  const cv = $("viz"), g2 = cv.getContext("2d");
+  let harmGlow = 0;
+  function draw() {
+    const d = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+    g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, H);
+    const { act, outs } = grp;
+    const ph = phaseNow(), cx = W / 2, cy = H / 2, m = Math.min(W, H);
+    const r0 = m * 0.09, r1 = m * 0.24, ringR = m * 0.34;
+    const warm = ph.ph === "out", cool = ph.ph === "in";
+    harmGlow += ((harmony ? 1 : 0) - harmGlow) * 0.08;
+
+    // guide: during "breathe out" a thin ring opens from small to large; during "breathe in" it closes again
+    if (ph.ph === "in" || ph.ph === "out") {
+      const e = ph.ph === "out" ? easeInOut(ph.w) : 1 - easeInOut(ph.w);
+      g2.beginPath(); g2.arc(cx, cy, r0 + (r1 - r0) * e, 0, Math.PI * 2);
+      g2.strokeStyle = warm ? "rgba(255,154,90,.55)" : "rgba(90,168,255,.55)"; g2.lineWidth = 2; g2.setLineDash([6, 8]); g2.stroke(); g2.setLineDash([]);
+    }
+    // the group's shape: grows with the mean breath level
+    const rg = r0 + (r1 - r0) * Math.max(0, Math.min(1, groupLv));
+    if (harmGlow > 0.02) {
+      const glow = g2.createRadialGradient(cx, cy, rg * 0.8, cx, cy, rg * 1.7);
+      glow.addColorStop(0, `rgba(61,214,163,${0.35 * harmGlow})`); glow.addColorStop(1, "rgba(61,214,163,0)");
+      g2.fillStyle = glow; g2.beginPath(); g2.arc(cx, cy, rg * 1.7, 0, Math.PI * 2); g2.fill();
+    }
+    const grd = g2.createRadialGradient(cx, cy - rg * 0.3, rg * 0.1, cx, cy, rg);
+    grd.addColorStop(0, "rgba(255,236,220,.95)"); grd.addColorStop(0.5, warm ? "rgba(255,154,90,.85)" : "rgba(120,170,255,.75)"); grd.addColorStop(1, warm ? "rgba(255,110,70,.25)" : "rgba(70,110,220,.2)");
+    g2.fillStyle = grd; g2.beginPath(); g2.arc(cx, cy, rg, 0, Math.PI * 2); g2.fill();
+
+    // cue: the word at the top, the countdown inside the shape
+    if (ph.ph === "in" || ph.ph === "out") {
+      const big = Math.round(m * 0.075);
+      g2.textAlign = "center"; g2.textBaseline = "middle";
+      g2.fillStyle = warm ? "#ff9a5a" : "#5aa8ff"; g2.font = `800 ${big}px -apple-system, system-ui, sans-serif`;
+      g2.fillText(ph.ph === "in" ? "Breathe in" : "Breathe out", cx, Math.max(big * 0.8, cy - ringR - m * 0.09));
+      g2.fillStyle = "#14151a"; g2.font = `800 ${Math.round(r0 * 0.9)}px -apple-system, system-ui, sans-serif`;
+      g2.fillText(String(Math.ceil(ph.left / 1000)), cx, cy);
+    }
+    // one dot per player around the shape; size = their breath, solid ring when breathing out
+    const list = [...players.values()];
+    list.forEach((p, i) => {
+      const a = -Math.PI / 2 + (i / Math.max(1, list.length)) * Math.PI * 2;
+      const x = cx + Math.cos(a) * ringR, y = cy + Math.sin(a) * ringR, rr = m * 0.018 + m * 0.045 * p.lv;
+      g2.globalAlpha = p.silent ? 0.3 : 1;
+      g2.fillStyle = p.color + "55"; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.fill();
+      g2.lineWidth = p.out ? 4 : 1.5; g2.strokeStyle = p.color; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.stroke();
+      g2.fillStyle = "#eef0f6"; g2.font = `600 ${Math.max(11, Math.round(m * 0.022))}px -apple-system, system-ui, sans-serif`;
+      g2.fillText(nameOf(p), x, y + m * 0.07);
+      g2.globalAlpha = 1;
+    });
+    // top-left status, top-right live sync
+    g2.textAlign = "left"; g2.textBaseline = "top"; g2.fillStyle = "#8b90a3"; g2.font = "600 15px -apple-system, system-ui, sans-serif";
+    const status = ph.ph === "in" || ph.ph === "out" ? `Cycle ${ph.cyc} of ${CYCLES}` : sess.state === "done" ? "Session over" : players.size ? "Ready when you are: press Begin" : "Waiting for phones";
+    g2.fillText(status, 18, 16);
+    g2.fillText(`${outs} of ${act.length} breathing out` + (harmony ? " · together ✓" : ""), 18, 38);
+    if (sess.state === "running") {
+      const gs = groupScore();
+      g2.textAlign = "right"; g2.fillText("Group sync so far", W - 18, 16);
+      g2.fillStyle = "#3dd6a3"; g2.font = "800 34px -apple-system, system-ui, sans-serif"; g2.fillText(gs == null ? "–" : gs, W - 18, 36);
+    }
+    requestAnimationFrame(draw);
+  }
+  const easeInOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
+  requestAnimationFrame(draw);
+
+  // player cards on a timer (keeps going when the tab is in the background)
+  function cards() {
+    $("count").textContent = players.size ? `(${players.size})` : "";
+    for (const p of players.values()) {
+      const m = p.last || {};
+      p.q(".nm").textContent = nameOf(p);
+      p.q(".st").textContent = p.silent ? "not sending" : ST[m.st] || "";
+      p.q(".lag").textContent = m.rt == null ? "" : `lag ≈ ${Math.round(m.rt / 2)} ms`;
+      p.q(".meter i").style.width = (p.lv * 100).toFixed(0) + "%";
+      p.q(".meter").classList.toggle("isout", p.out);
+      const s = playerStats(p);
+      p.q(".score").textContent = sess.state === "idle" || !s.n ? (p.out ? "breathing out" : "") : `${s.done} of ${s.n} cycles · sync ${s.sync}`;
+    }
+    $("soundBtn").textContent = ctx && ctx.state === "running" ? "Sound on" : ctx ? "Sound off: click to start" : "Start sound";
+    $("soundBtn").classList.toggle("on", !!(ctx && ctx.state === "running"));
+  }
+  setInterval(cards, 66);   // ~15 a second: bars keep up with the phones
+  connect();
+})();
