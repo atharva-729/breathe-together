@@ -20,8 +20,10 @@ Host sound: desk-band's sounds are a flute and a theremin, so not reused. The pa
 
 ## How the breath level works
 
-- Calibration: 3 s quiet → `quietDb` = median band level. 3 s gentle breath → `breathDb` = 70th percentile. Asks again if the breath is less than 6 dB above quiet.
-- Level = (band dB − quiet − 3 dB) / (breath − quiet − 3 dB), clamped 0..1, smoothed (80 ms up, 250 ms down). Voice-like sound reads 0.
+- Setup: breathe in 3 s (silent) → `quietDb` = median band level and the room's spectrum. Then breathe out 3 s → `breathDb` = 70th percentile, plus the breath's **sound fingerprint**: the shape of its 16-band spectrum above the room. Asks again if the breath is less than 6 dB above the room, or too short to learn from.
+- Level = (band dB − quiet − 3 dB) / ((breath − quiet − 3 dB) / sensitivity), clamped 0..1, × **match** (how well this frame's spectral shape correlates with the fingerprint, scaled against the setup breath's own match), smoothed (80 ms up, 250 ms down). Voice-like sound reads 0.
+- Phone has a live sensitivity slider (0.25×–4×, remembered per phone) and shows loudness over the room and the match %, for tuning.
+- Headless check: a loud broadband rustle (energy in every band, but flat) read ~0, and breath still read full. Before the fingerprint, that rustle read as breath.
 - Breathing out = level > 0.3 for more than 300 ms (released below 0.24).
 - Phone sends `{lv, o}` (+ a state code and its lag) 12 times a second. No audio ever leaves it.
 - Scoring on the host: each sample is shifted back by the phone's one-way lag. The first 0.6 s of each window is skipped (reaction time). Then sync = share of the breathe-out window breathing out − share of the breathe-in window breathing out, clamped 0..1.

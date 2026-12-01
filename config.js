@@ -8,11 +8,11 @@
     SESSION_S: 120,           // whole guided session; cycles = floor(SESSION_S / (IN_S + OUT_S))
 
     // ---- phone: calibration --------------------------------------------------------------------------------
-    CAL_QUIET_S: 3,           // stay quiet
-    CAL_READY_S: 1.5,         // "get ready" pause between quiet and breath
-    CAL_BREATH_S: 3,          // one gentle breath out
+    CAL_IN_S: 3,              // breathe in (silent): measures the quiet level
+    CAL_BREATH_S: 3,          // then one gentle breath out
     CAL_BREATH_PCTL: 0.7,     // calibrated breath-out level = this percentile of the breath window (dB)
     CAL_MIN_SPAN_DB: 6,       // breath must be at least this many dB above quiet, or calibration asks again
+    CAL_MIN_BREATH_FRAMES: 30,// clearly-breathing frames needed to learn the breath's sound (~0.35 s)
 
     // ---- phone: breath level (0..1) ------------------------------------------------------------------------
     FLOOR_MARGIN_DB: 3,       // level stays 0 until this many dB above the calibrated quiet level
@@ -21,6 +21,14 @@
     OUT_THRESHOLD: 0.3,       // breath level above this counts towards "breathing out" ...
     OUT_HOLD_MS: 300,         // ... once held this long
     OUT_RELEASE: 0.8,         // stays "out" until the level drops below OUT_THRESHOLD * OUT_RELEASE
+    SENS_MIN: 0.25,           // phone sensitivity slider (testing): 1 = as calibrated, 2 = a breath half as far
+    SENS_MAX: 4,              //   above quiet (in dB) already reads full
+    // What a breath sounds like: during setup the phone learns the breath's spectrum above the quiet room
+    // (SHAPE_BANDS log-spaced bands). Each frame's level is multiplied by how well its shape matches (correlation).
+    USE_SHAPE: true,
+    SHAPE_BANDS: 16, SHAPE_LO_HZ: 60, SHAPE_HI_HZ: 6000,
+    SHAPE_FULL: 0.05,         // full credit within this much of the setup breath's own match ...
+    SHAPE_DROP: 0.25,         // ... none at this much below it
     // Talking vs breath (from desk-band's flute): a frame is voice-like when it repeats at a voice pitch.
     REJECT_VOICE: true,       // voice-like sound reads as 0
     VOICE_PERIOD_MAX: 0.85,   // periodicity above this = voice-like (breath ~0.45, talking 0.94-1.0 in desk-band)

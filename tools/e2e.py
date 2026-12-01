@@ -15,7 +15,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "tools", "out")
 SR = 48000
 # test sound timeline (seconds), loops: calibration sees quiet then breath, then test segments
-SEGS = [("quiet", 4.5), ("breath", 4.5), ("quiet", 3), ("breath", 3), ("quiet", 3), ("soft", 3), ("quiet", 3), ("voice", 3), ("quiet", 3)]
+SEGS = [("quiet", 4.5), ("breath", 4.5), ("quiet", 3), ("breath", 3), ("quiet", 3), ("soft", 3), ("quiet", 3), ("voice", 3), ("quiet", 3),
+        ("noise", 3), ("quiet", 3)]   # noise = loud broadband rustle/fan: plenty of energy, but not breath-shaped
 
 
 def make_wav(path):
@@ -30,6 +31,7 @@ def make_wav(path):
             fade = min(1, i / (0.3 * SR), (n - i) / (0.3 * SR))
             if kind == "breath": x += 0.12 * lp * fade
             if kind == "soft": x += 0.05 * lp * fade
+            if kind == "noise": x += 0.25 * w * fade
             if kind == "voice":
                 ph += 2 * math.pi * 140 * (1 + 0.01 * math.sin(2 * math.pi * 5 * i / SR)) / SR   # ~140 Hz voice, gentle vibrato
                 x += 0.06 * fade * sum(math.sin(h * ph) / h for h in range(1, 9))
@@ -141,13 +143,13 @@ def main():
         phone = open_page(dbg, join.replace("phone.html?", "phone.html?auto&n=MicPhone&"), 390, 844)
         t_start = time.time()
         cal = wait(phone, "window.__phone.cal && JSON.stringify(window.__phone.cal)", 25)
-        print("calibration:", cal, f"after {time.time() - t_start:.1f}s")
+        print("calibration:", {k: v for k, v in json.loads(cal).items() if k not in ("quietSpec", "print")}, f"after {time.time() - t_start:.1f}s")
         # sample phone and host every 50 ms for one loop of the test sound
         loop = sum(d for _, d in SEGS)
         rows = []
         t0 = time.time()
         while time.time() - t0 < loop + 1:
-            r = phone.js("JSON.stringify([performance.now(), window.__phone.r.level, window.__phone.r.out, window.__phone.r.voice])")
+            r = phone.js("JSON.stringify([performance.now(), window.__phone.r.level, window.__phone.r.out, window.__phone.r.voice, window.__phone.r.match || 0])")
             h = host.js("JSON.stringify([...window.__host.players.values()].map(p => [p.lv, p.out]))")
             rows.append((time.time() - t0, json.loads(r), json.loads(h)))
             time.sleep(0.05)
@@ -157,6 +159,7 @@ def main():
         blocks = " ▁▂▃▄▅▆▇█"
         print("phone level :", "".join(blocks[min(8, int(v * 8.99))] for v in ph[::4]))
         print("host  bar   :", "".join(blocks[min(8, int(v * 8.99))] for v in hs[::4]))
+        print("breath match:", "".join(blocks[min(8, int(r[1][4] * 8.99))] for r in rows[::4]))
         print("phone voice :", "".join("v" if r[1][3] else "·" for r in rows[::4]))
         print("phone out   :", "".join("O" if r[1][2] else "·" for r in rows[::4]))
         best = max(range(0, 20), key=lambda k: sum(a * b for a, b in zip(ph, hs[k:])))

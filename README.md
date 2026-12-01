@@ -9,7 +9,7 @@ A group breathing break. Everyone joins from their phone by scanning a QR code, 
    - A room code and QR code appear.
 2. Each person scans the QR code with their phone's camera.
    - The phone page opens. Optionally type a name, then tap **Start** and allow the microphone.
-   - Setup takes 6 seconds: stay quiet for 3 s, then one gentle breath out for 3 s.
+   - Setup takes 6 seconds: breathe in for 3 s, then one gentle breath out for 3 s. The phone learns how loud your breath is and what it sounds like.
    - Each phone appears in the host's player list with a live bar.
 3. On the host, press **Begin**. That starts a 2-minute guided session: **breathe in 4 s** (silent), then **breathe out 6 s**, repeated. The cue and countdown show on the host and on every phone.
    - Hold the phone about 15 cm (a hand-span) from your mouth, bottom edge towards you.
@@ -27,8 +27,10 @@ Works on Android Chrome and iOS Safari/Chrome. Phones can be on any network (mob
 - **Breath level (0–1), on the phone.**
   - The mic's loudness in the 50–1000 Hz band, above that phone's calibrated quiet level.
   - Scaled so the calibrated breath reads 1, then smoothed.
+  - Multiplied by how well the sound matches this person's breath fingerprint, learned during setup: the shape of the breath's spectrum (16 bands). A loud rustle, fan or knock has a different shape and doesn't count.
   - Sound that repeats at a voice pitch (talking) reads 0.
-  - Loudness and calibration only: no ML, no speech models.
+  - A sensitivity slider on the phone adjusts it live.
+  - Loudness plus a per-person sound fingerprint from calibration: no ML models, no speech models.
 - **Breathing out:** the breath level stays above a threshold for more than 300 ms.
 - **Player sync for one cycle:** the share of the breathe-out window spent breathing out, minus the share of the breathe-in window spent breathing out. Clamped to 0–1.
 - **Group sync score:** the mean of all player syncs over all cycles, × 100.
