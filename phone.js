@@ -1,73 +1,4 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Breathe Together · Phone</title>
-<link rel="stylesheet" href="phone.css">
-</head>
-<body>
-  <div class="link" id="link"><i></i><span id="linkTxt">–</span></div>
-  <h1>Breathe Together</h1>
-  <div class="sub">Follow the rhythm and breathe out gently towards your phone. Only one number ("how much am I breathing out") leaves the phone. No audio is recorded or sent.</div>
-
-  <div id="intro">
-    <div class="card">
-      <div class="lbl">Your name on the screen (optional)</div>
-      <div class="row" style="margin-bottom:0"><input type="text" id="name" placeholder="e.g. Sam" maxlength="24" autocomplete="off"></div>
-    </div>
-    <div class="card">
-      <p style="margin-top:0">Tap Start and allow the microphone. Then a 6-second setup: <b>breathe in</b> for 3 s, then <b>one gentle breath out</b> for 3 s.</p>
-      <p class="small">Hold the phone about 15 cm (a hand-span) from your mouth, bottom edge towards you. Breathe out like fogging a mirror, not a hard blow.</p>
-      <button id="start" class="primary">Start</button>
-    </div>
-  </div>
-
-  <div id="main" class="hidden">
-    <button id="micWarn" class="warn hidden">Mic stopped: tap to turn it back on</button>
-    <div class="card cue idle" id="cue">
-      <div class="word" id="cueWord">Waiting for the host</div>
-      <div class="count" id="cueCount">&nbsp;</div>
-      <div class="cyc" id="cueCyc">The session starts when the host presses Begin.</div>
-    </div>
-    <div class="card">
-      <div class="lbl">Your breath</div>
-      <div class="meter big" id="meter"><i id="meterFill"></i><div class="thr" id="thr"></div></div>
-      <div class="small" style="margin-top:6px"><span id="breathTxt">–</span></div>
-      <div class="small" id="dbTxt"></div>
-      <div class="lbl" style="margin-top:12px">Sounds like your breath <span id="matchVal" style="color:var(--ink)"></span></div>
-      <div class="meter"><i id="matchFill" style="background:var(--accent)"></i></div>
-      <div class="lbl" style="margin-top:14px">Sensitivity <span id="sensVal" style="color:var(--ink)"></span> (testing)</div>
-      <input type="range" id="sens" min="0" max="100" step="1" value="50">
-      <div class="small" style="display:flex;justify-content:space-between"><span>needs more breath</span><button id="sensReset" style="width:auto;padding:4px 10px;font-size:12px">reset</button><span>reacts to less</span></div>
-    </div>
-    <div class="card hidden" id="resultCard" style="text-align:center">
-      <div class="lbl">Your sync</div>
-      <div class="result" id="resultNum">–</div>
-      <div class="small" id="resultTxt"></div>
-    </div>
-    <button id="recal">Redo setup (breathe in, then out)</button>
-    <div class="card small">
-      Keep the screen on: the mic stops when the phone locks. Don't join a video call on this phone (the call takes the mic).
-      <div id="info" style="margin-top:6px"></div>
-    </div>
-  </div>
-
-  <div id="overlay" class="overlay hidden">
-    <div class="small" id="ovTop" style="text-align:center">Setup</div>
-    <div class="prompt" id="ovPrompt"></div>
-    <div class="hint" id="ovHint"></div>
-    <div class="bar"><i id="ovBarFill"></i></div>
-    <div id="ovFail" class="hidden">
-      <button id="ovRetry" class="primary">Try again</button>
-    </div>
-  </div>
-
-<script src="config.js"></script>
-<script src="relay.js"></script>
-<script src="phonelink.js"></script>
-<script src="breath.js"></script>
-<script>
+// Phone page for the mic-based breathing session (the original design). Loaded by index.html in ?r=ROOM&m=session.
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -253,6 +184,3 @@
   setInterval(() => { const s = link.status(); $("link").className = "link " + s.state; $("linkTxt").textContent = s.text; }, 500);
   window.__phone = { r, get cal() { return cal; }, get st() { return st; }, get phase() { return phase; } };   // for tests
 })();
-</script>
-</body>
-</html>

@@ -2,9 +2,24 @@
 
 A group breathing break. Everyone joins from their phone by scanning a QR code, follows the same breathing rhythm, and breathes out gently towards their phone's mic. Each phone sends only one number, "how much am I breathing out right now". **No audio ever leaves the phone.** A shared host screen turns the whole group's breathing into one visual and one sound, and shows how in sync the group was.
 
-## How to run it
+One page for everything: **https://atharva-729.github.io/breathe-together/**
 
-1. On a laptop, open the host screen: **https://atharva-729.github.io/breathe-together/host.html**
+- On a laptop it opens the **motion probe** (the current experiment). The **Session (mic)** button at the top switches to the guided session.
+- Phones never type an address: they scan the QR code shown on the laptop, which opens the same page in phone mode.
+
+## Motion probe (current experiment)
+
+Can a phone held against the belly see every breath from its motion sensors, even quiet ones, with no microphone?
+
+1. Open the page on a laptop. Scan the QR code with a phone, tap **Start**, allow motion access.
+2. Sit upright and hold the phone flat against your upper belly with your palm, top edge just below the ribs.
+3. The laptop shows a live trace per phone, made two ways: from the gravity direction (accelerometer) and from the gyroscope. Each breath should show as one slow wave.
+4. Optional: **Start guide** shows a 4 s in / 6 s out cue on the laptop and the phones, drawn as bands behind the traces.
+5. **Record a take** with a label (normal, very quiet, deep, guided, holding breath, talking), then **Download all takes** saves every raw motion sample with timing as one JSON file.
+
+## Guided session (mic version)
+
+1. On the laptop page, click **Session (mic)** at the top.
    - Click **Start sound**.
    - A room code and QR code appear.
 2. Each person scans the QR code with their phone's camera.
@@ -44,8 +59,10 @@ Every tunable value (rhythm, session length, thresholds, send rate, scoring, sou
 
 | File | What |
 |---|---|
-| `host.html`, `host.js` | Host screen: room, QR, players, session, scoring, visual, sound (Web Audio) |
-| `phone.html` | Phone page: mic, calibration, breath level, cues |
+| `index.html` | The only page: picks the laptop or phone view and the mode from the address |
+| `probe-host.js`, `probe-phone.js` | Motion probe: laptop (traces, guide, recording, download) and phone (raw motion stream) |
+| `motion.js`, `plot.js` | Breathing signal from motion (gravity and gyroscope), live trace plot |
+| `host.js`, `phone.js` | Guided session (mic): laptop and phone |
 | `breath.js` | Mic features and the calibrated breath meter |
 | `config.js` | All tunable values |
 | `relay.js`, `phonelink.js` | Tiny MQTT-over-WebSocket client and room helpers |

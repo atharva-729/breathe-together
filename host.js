@@ -18,8 +18,8 @@
   window.__host = { room, players: null, sess: null };
 
   function showJoin() {
-    const u = new URL("phone.html", location.href);
-    u.hash = ""; u.search = `?r=${room}&b=${brokerIx}`;
+    const u = new URL("./", location.href);   // the one page; ?r= makes it the phone view
+    u.hash = ""; u.search = `?r=${room}&b=${brokerIx}&m=session`;
     $("code").textContent = room;
     $("joinUrl").textContent = u.href;
     try {

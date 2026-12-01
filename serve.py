@@ -1,6 +1,6 @@
 """Serve this folder over HTTPS on the local network, so phones on the same Wi-Fi can use the mic.
 
-    python serve.py          then open https://<laptop-ip>:8443/host.html on the laptop
+    python serve.py          then open https://<laptop-ip>:8443/ on the laptop
                              (accept the certificate warning once on the laptop and on each phone)
 
 Not needed for the live site: GitHub Pages already serves it over HTTPS.
@@ -54,7 +54,7 @@ def main():
     ctx.load_cert_chain(cert, key)
     httpd = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), functools.partial(Quiet, directory=HERE))
     httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
-    print(f"\n  Host (open on the laptop):  https://{ip}:{PORT}/host.html")
+    print(f"\n  Laptop page:  https://{ip}:{PORT}/")
     print("  Phones: scan the QR code on the host page (same Wi-Fi). Accept the certificate warning once.\n  Ctrl+C to stop.")
     try:
         httpd.serve_forever()

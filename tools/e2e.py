@@ -136,11 +136,11 @@ def main():
         for _ in range(50):
             try: urllib.request.urlopen(f"http://127.0.0.1:{dbg}/json/version"); break
             except OSError: time.sleep(0.2)
-        host = open_page(dbg, f"{web}/host.html")
+        host = open_page(dbg, f"{web}/?m=session")
         wait(host, "document.getElementById('relayPill').className.includes('on')", 40)
         room = host.js("window.__host.room"); join = host.js("window.__host.joinUrl")
         print("host connected, room", room, "join", join)
-        phone = open_page(dbg, join.replace("phone.html?", "phone.html?auto&n=MicPhone&"), 390, 844)
+        phone = open_page(dbg, join + "&auto&n=MicPhone", 390, 844)
         t_start = time.time()
         cal = wait(phone, "window.__phone.cal && JSON.stringify(window.__phone.cal)", 25)
         print("calibration:", {k: v for k, v in json.loads(cal).items() if k not in ("quietSpec", "print")}, f"after {time.time() - t_start:.1f}s")

@@ -1,5 +1,286 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Breathe Together</title>
-<meta http-equiv="refresh" content="0; url=host.html"></head>
-<body style="background:#0b0c10;color:#eef0f6;font:16px system-ui;padding:24px">
-<a href="host.html" style="color:#5aa8ff">Open the host screen</a></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breathe Together</title>
+</head>
+<body>
+<!-- One page for everything. Laptop: no room in the address. Phone: ?r=ROOM (from the QR code).
+     ?m=probe (default) = motion probe; ?m=session = the guided breathing session (mic). -->
+<template id="v-host-probe">
+<style>
+  :root { --bg:#0b0c10; --panel:#15171e; --line:#262a35; --ink:#eef0f6; --dim:#8b90a3; --ok:#3dd6a3; --warn:#ffc23d; --accent:#5aa8ff; --in:#5aa8ff; --out:#ff9a5a; --rec:#ff5a6a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, system-ui, sans-serif; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--line); }
+  h1 { font-size:20px; margin:0; } h2 { font-size:13px; margin:0 0 8px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
+  .sub { color:var(--dim); font-size:13px; } .dim { color:var(--dim); }
+  .hdr-r { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  nav.modes { display:flex; gap:4px; } nav.modes a { color:var(--dim); text-decoration:none; font-size:13px; padding:5px 10px; border:1px solid var(--line); border-radius:8px; }
+  nav.modes a.cur { color:var(--ink); border-color:var(--accent); }
+  .pill { font-size:12px; padding:4px 10px; border-radius:20px; border:1px solid var(--line); color:var(--dim); white-space:nowrap; }
+  .pill.on { color:var(--ok); border-color:var(--ok); } .pill.bad { color:var(--warn); border-color:var(--warn); }
+  main { display:grid; grid-template-columns:320px minmax(0, 1fr); min-height:calc(100vh - 60px); }
+  aside { border-right:1px solid var(--line); padding:14px; display:flex; flex-direction:column; gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  #qr svg { width:100%; height:auto; background:#fff; border-radius:10px; display:block; }
+  .code { font-size:26px; font-weight:800; letter-spacing:4px; text-align:center; margin-top:6px; }
+  #joinUrl { font-size:11px; color:var(--dim); word-break:break-all; text-align:center; }
+  button { font:inherit; color:#101218; background:var(--accent); border:0; border-radius:10px; padding:9px 14px; font-weight:700; cursor:pointer; width:100%; }
+  button.ghost { color:var(--ink); background:var(--panel); border:1px solid var(--line); }
+  button.on { background:var(--ok); color:#101218; } button.rec { background:var(--rec); }
+  button:disabled { opacity:.4; cursor:default; }
+  input[type=text] { font:inherit; color:var(--ink); background:#0f1116; border:1px solid var(--line); border-radius:10px; padding:8px 10px; width:100%; margin-bottom:6px; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px; }
+  .chips button { width:auto; font-size:11px; padding:4px 8px; font-weight:600; color:var(--dim); background:transparent; border:1px solid var(--line); }
+  #takes { margin:8px 0; padding-left:18px; font-size:12px; } #takes li { margin:3px 0; }
+  .stage { padding:14px 18px; display:flex; flex-direction:column; gap:12px; }
+  .cue { font-size:34px; font-weight:800; min-height:46px; } .cue.in { color:var(--in); } .cue.out { color:var(--out); }
+  #empty { color:var(--dim); text-align:center; padding:40px; border:1px dashed var(--line); border-radius:14px; }
+  .pcard { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--c); border-radius:12px; padding:10px 12px; }
+  .pcard.stale { opacity:.45; }
+  .pcard .ph { display:flex; gap:10px; align-items:baseline; } .pcard .meta { color:var(--dim); font-size:12px; margin-left:auto; }
+  .pcard canvas { width:100%; height:300px; display:block; margin-top:6px; }
+  ol.how { margin:0; padding-left:18px; font-size:13px; } ol.how li { margin:4px 0; }
+  #recInfo { color:var(--rec); font-size:13px; min-height:18px; }
+</style>
+<header>
+  <div><h1>Breathe Together &middot; motion probe</h1><div class="sub">Can a phone held against the belly see every breath, even quiet ones? No microphone is used.</div></div>
+  <div class="hdr-r">
+    <nav class="modes"><a class="cur" href="./">Motion probe</a><a href="./?m=session">Session (mic)</a></nav>
+    <span class="pill" id="relayPill">connecting&hellip;</span>
+  </div>
+</header>
+<main>
+  <aside>
+    <div class="card"><div id="qr"></div><div class="code" id="code">&ndash;</div><div id="joinUrl"></div></div>
+    <div class="card">
+      <h2>On the phone</h2>
+      <ol class="how">
+        <li>Scan the code, tap <b>Start</b>, allow motion access.</li>
+        <li>Sit upright. Hold the phone flat against your upper belly with your palm, top edge just below the ribs.</li>
+        <li>Breathe. Each breath should show as one wave in the traces.</li>
+      </ol>
+    </div>
+    <button id="guideBtn" class="ghost">Start guide (4 s in / 6 s out)</button>
+    <div class="card">
+      <h2>Record</h2>
+      <input type="text" id="label" placeholder="what this take is, e.g. upright, normal">
+      <div class="chips">
+        <button data-label="upright, normal breathing">normal</button>
+        <button data-label="upright, very quiet breathing">very quiet</button>
+        <button data-label="upright, deep breathing">deep</button>
+        <button data-label="upright, following the guide">guided</button>
+        <button data-label="holding breath, phone still on belly (noise floor)">holding breath</button>
+        <button data-label="talking, phone on belly">talking</button>
+      </div>
+      <button id="recBtn">Record a take</button>
+      <div id="recInfo"></div>
+      <ol id="takes"></ol>
+      <button id="dlBtn" class="ghost" disabled>Download all takes (JSON)</button>
+    </div>
+  </aside>
+  <div class="stage">
+    <div class="cue" id="cue"></div>
+    <div id="empty">No phone yet. Scan the code with a phone.</div>
+    <div id="phones" style="display:flex;flex-direction:column;gap:12px"></div>
+  </div>
+</main>
+</template>
+<template id="v-host-session"><style>
+  :root { --bg:#0b0c10; --panel:#15171e; --line:#262a35; --ink:#eef0f6; --dim:#8b90a3; --ok:#3dd6a3; --warn:#ffc23d;
+          --accent:#5aa8ff; --in:#5aa8ff; --out:#ff9a5a; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, system-ui, sans-serif; display:flex; flex-direction:column; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--line); }
+  h1 { font-size:20px; margin:0; } h2 { font-size:14px; margin:0 0 8px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
+  .sub { color:var(--dim); font-size:13px; }
+  .hdr-r { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; color:#101218; background:var(--accent); border:0; border-radius:10px; padding:9px 16px; font-weight:700; cursor:pointer; }
+  button.ghost { color:var(--ink); background:var(--panel); border:1px solid var(--line); }
+  button.on { background:var(--ok); }
+  button:disabled { opacity:.4; cursor:default; }
+  .pill { font-size:12px; padding:4px 10px; border-radius:20px; border:1px solid var(--line); color:var(--dim); white-space:nowrap; }
+  .pill.on { color:var(--ok); border-color:var(--ok); } .pill.bad { color:var(--warn); border-color:var(--warn); }
+  .vol { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:13px; }
+  main { flex:1; display:grid; grid-template-columns:320px minmax(0, 1fr); min-height:0; }
+  aside { border-right:1px solid var(--line); padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  #qr svg { width:100%; height:auto; background:#fff; border-radius:10px; display:block; }
+  .joinbox.small #qr { width:120px; margin:0 auto; }
+  .code { font-size:28px; font-weight:800; letter-spacing:4px; text-align:center; margin-top:6px; }
+  #joinUrl { font-size:11px; color:var(--dim); word-break:break-all; text-align:center; }
+  #begin { width:100%; font-size:18px; padding:14px; }
+  #players { display:flex; flex-direction:column; gap:8px; }
+  #empty { color:var(--dim); text-align:center; padding:16px; border:1px dashed var(--line); border-radius:12px; font-size:13px; }
+  .pc { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--c); border-radius:10px; padding:8px 10px; transition:opacity .3s; }
+  .pc.stale { opacity:.4; }
+  .pc-h { display:flex; align-items:baseline; gap:8px; }
+  .pc-h b { font-size:15px; } .pc-h .st { color:var(--dim); font-size:12px; } .pc-h .lag { margin-left:auto; color:var(--dim); font-size:11px; font-variant-numeric:tabular-nums; }
+  .meter { height:12px; background:#0a0b0e; border-radius:6px; overflow:hidden; margin-top:6px; position:relative; }
+  .meter i { display:block; height:100%; width:0; background:var(--c); opacity:.55; }
+  .meter.isout i { opacity:1; }
+  .meter .thr { position:absolute; top:0; bottom:0; width:2px; background:var(--ink); opacity:.35; }
+  .pc .score { color:var(--dim); font-size:12px; margin-top:4px; font-variant-numeric:tabular-nums; min-height:16px; }
+  #stage { position:relative; min-height:0; }
+  canvas#viz { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #end { position:absolute; inset:0; background:rgba(11,12,16,.92); display:flex; align-items:center; justify-content:center; }
+  #end .box { text-align:center; max-width:560px; width:90%; }
+  #end .big { font-size:120px; font-weight:800; line-height:1; color:var(--ok); }
+  #end table { width:100%; border-collapse:collapse; margin:20px 0; font-variant-numeric:tabular-nums; }
+  #end th, #end td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; }
+  #end th:first-child, #end td:first-child { text-align:left; }
+  #end th { color:var(--dim); font-weight:600; font-size:13px; }
+  .hidden { display:none !important; }
+  footer { color:var(--dim); font-size:12px; line-height:1.5; }
+</style>
+<style>
+  nav.modes { display:flex; gap:4px; } nav.modes a { color:var(--dim); text-decoration:none; font-size:13px; padding:5px 10px; border:1px solid var(--line); border-radius:8px; }
+  nav.modes a.cur { color:var(--ink); border-color:var(--accent); }
+</style>
+  <header>
+    <div><h1>Breathe Together</h1><div class="sub">Everyone breathes out together into their phone. Only a number leaves each phone, never audio.</div></div>
+    <div class="hdr-r">
+      <nav class="modes"><a href="./">Motion probe</a><a class="cur" href="./?m=session">Session (mic)</a></nav>
+      <button id="soundBtn">Start sound</button>
+      <label class="vol">Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
+      <span class="pill" id="relayPill">connecting…</span>
+    </div>
+  </header>
+  <main>
+    <aside>
+      <div class="card joinbox" id="joinbox">
+        <div id="qr"></div>
+        <div class="code" id="code">–</div>
+        <div id="joinUrl"></div>
+      </div>
+      <div>
+        <button id="begin">Begin (2 min)</button>
+        <div class="sub" id="beginHint" style="margin-top:6px">Scan the code with each phone, tap Start, do the 6-second setup. Then Begin.</div>
+      </div>
+      <div>
+        <h2>Players <span id="count"></span></h2>
+        <div id="empty">No one yet. Scan the code with a phone.</div>
+        <div id="players"></div>
+      </div>
+      <footer>
+        Phones and this page meet through a free public relay (MQTT, <span id="brokerName">–</span>) using the room code.
+        Each phone sends its breath level (0–1) and whether it's breathing out, about 12 times a second. Nothing is recorded.
+      </footer>
+    </aside>
+    <div id="stage">
+      <canvas id="viz"></canvas>
+      <div id="end" class="hidden">
+        <div class="box">
+          <h2>Group sync</h2>
+          <div class="big" id="endScore">–</div>
+          <table><thead><tr><th>Player</th><th>Cycles completed</th><th>Sync</th></tr></thead><tbody id="endRows"></tbody></table>
+          <button id="again">New session</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+</template>
+<template id="v-phone-probe">
+<link rel="stylesheet" href="phone.css">
+<style> #cv { width:100%; height:260px; display:block; background:#0a0b0e; border-radius:10px; } .cue .word { font-size:32px; } .cue .count { font-size:48px; } </style>
+<div class="link" id="link"><i></i><span id="linkTxt">&ndash;</span></div>
+<h1>Breathe Together &middot; probe</h1>
+<div class="sub">Checks whether this phone can see your breathing from its motion sensors. No microphone, nothing recorded on the phone.</div>
+<div id="intro">
+  <div class="card">
+    <div class="lbl">Your name on the laptop (optional)</div>
+    <div class="row" style="margin-bottom:0"><input type="text" id="name" placeholder="e.g. Sam" maxlength="24" autocomplete="off"></div>
+  </div>
+  <div class="card">
+    <p style="margin-top:0">Tap Start and allow motion access. Then sit upright and hold the phone <b>flat against your upper belly</b> with your palm, top edge just below the ribs, screen facing out.</p>
+    <button id="start" class="primary">Start</button>
+  </div>
+</div>
+<div id="main" class="hidden">
+  <div class="card cue"><div class="word" id="cueWord">Breathe normally</div><div class="count" id="cueCount">&nbsp;</div></div>
+  <canvas id="cv"></canvas>
+  <div class="small" id="stats" style="margin-top:6px"></div>
+  <div class="small" id="info" style="margin-top:6px">Each breath should show as one slow wave. Keep the phone pressed so it moves with your belly, not your hand.</div>
+</div>
+</template>
+<template id="v-phone-session">
+<link rel="stylesheet" href="phone.css">
+  <div class="link" id="link"><i></i><span id="linkTxt">–</span></div>
+  <h1>Breathe Together</h1>
+  <div class="sub">Follow the rhythm and breathe out gently towards your phone. Only one number ("how much am I breathing out") leaves the phone. No audio is recorded or sent.</div>
+
+  <div id="intro">
+    <div class="card">
+      <div class="lbl">Your name on the screen (optional)</div>
+      <div class="row" style="margin-bottom:0"><input type="text" id="name" placeholder="e.g. Sam" maxlength="24" autocomplete="off"></div>
+    </div>
+    <div class="card">
+      <p style="margin-top:0">Tap Start and allow the microphone. Then a 6-second setup: <b>breathe in</b> for 3 s, then <b>one gentle breath out</b> for 3 s.</p>
+      <p class="small">Hold the phone about 15 cm (a hand-span) from your mouth, bottom edge towards you. Breathe out like fogging a mirror, not a hard blow.</p>
+      <button id="start" class="primary">Start</button>
+    </div>
+  </div>
+
+  <div id="main" class="hidden">
+    <button id="micWarn" class="warn hidden">Mic stopped: tap to turn it back on</button>
+    <div class="card cue idle" id="cue">
+      <div class="word" id="cueWord">Waiting for the host</div>
+      <div class="count" id="cueCount">&nbsp;</div>
+      <div class="cyc" id="cueCyc">The session starts when the host presses Begin.</div>
+    </div>
+    <div class="card">
+      <div class="lbl">Your breath</div>
+      <div class="meter big" id="meter"><i id="meterFill"></i><div class="thr" id="thr"></div></div>
+      <div class="small" style="margin-top:6px"><span id="breathTxt">–</span></div>
+      <div class="small" id="dbTxt"></div>
+      <div class="lbl" style="margin-top:12px">Sounds like your breath <span id="matchVal" style="color:var(--ink)"></span></div>
+      <div class="meter"><i id="matchFill" style="background:var(--accent)"></i></div>
+      <div class="lbl" style="margin-top:14px">Sensitivity <span id="sensVal" style="color:var(--ink)"></span> (testing)</div>
+      <input type="range" id="sens" min="0" max="100" step="1" value="50">
+      <div class="small" style="display:flex;justify-content:space-between"><span>needs more breath</span><button id="sensReset" style="width:auto;padding:4px 10px;font-size:12px">reset</button><span>reacts to less</span></div>
+    </div>
+    <div class="card hidden" id="resultCard" style="text-align:center">
+      <div class="lbl">Your sync</div>
+      <div class="result" id="resultNum">–</div>
+      <div class="small" id="resultTxt"></div>
+    </div>
+    <button id="recal">Redo setup (breathe in, then out)</button>
+    <div class="card small">
+      Keep the screen on: the mic stops when the phone locks. Don't join a video call on this phone (the call takes the mic).
+      <div id="info" style="margin-top:6px"></div>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay hidden">
+    <div class="small" id="ovTop" style="text-align:center">Setup</div>
+    <div class="prompt" id="ovPrompt"></div>
+    <div class="hint" id="ovHint"></div>
+    <div class="bar"><i id="ovBarFill"></i></div>
+    <div id="ovFail" class="hidden">
+      <button id="ovRetry" class="primary">Try again</button>
+    </div>
+  </div>
+
+</template>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const view = (q.get("r") ? "phone-" : "host-") + (q.get("m") === "session" ? "session" : "probe");
+  if (view.startsWith("phone")) document.querySelector("meta[name=viewport]").content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no";
+  document.title = "Breathe Together" + (view.startsWith("phone") ? " \u00b7 phone" : "");
+  document.body.appendChild(document.getElementById("v-" + view).content.cloneNode(true));
+  const scripts = {
+    "host-probe": ["vendor/qrcode.js", "config.js", "relay.js", "motion.js", "plot.js", "probe-host.js"],
+    "host-session": ["vendor/qrcode.js", "config.js", "relay.js", "host.js"],
+    "phone-probe": ["config.js", "relay.js", "phonelink.js", "motion.js", "plot.js", "probe-phone.js"],
+    "phone-session": ["config.js", "relay.js", "phonelink.js", "breath.js", "phone.js"],
+  }[view];
+  for (const src of scripts) { const s = document.createElement("script"); s.src = src; s.async = false; document.body.appendChild(s); }
+})();
+</script>
+</body>
+</html>

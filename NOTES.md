@@ -10,7 +10,7 @@
 | `vendor/qrcode.js` | `docs/play/vendor/qrcode.js` | **QR generation**: qrcode-generator 1.4.4 (MIT), vendored. |
 | `breath.js` (`fft`, `AudioFeatures`, `periodicity`) | `docs/play/flute-core.js` | **Mic pipeline**, unchanged: 1024-sample frames every 512 (~11 ms); per frame the 50–1000 Hz band level (dB) and a voice-pitch periodicity score. |
 | `breath.js` voice rejection | `flute-core.js` `BreathDetector` | desk-band's "blow vs talking" test: a frame is voice-like when periodicity > 0.85 (desk-band measured breath ≈ 0.45, talking 0.94–1.0), vote 3 of 5 frames. Kept, plus a 400 ms hold. |
-| `phone.html` mic start + mic-health restart | `docs/play/flute.html` | getUserMedia with echo cancel / noise suppression / auto gain **off**, ScriptProcessor, iPhone "mic went silent" detection and restart on tap, wake lock. |
+| `phone.js` mic start + mic-health restart | `docs/play/flute.html` | getUserMedia with echo cancel / noise suppression / auto gain **off**, ScriptProcessor, iPhone "mic went silent" detection and restart on tap, wake lock. |
 | `phone.css` | `docs/play/phone.css` | Phone look. |
 | `serve.py` | `server.py` (`lan_ip`, cert) | Local HTTPS for phones on the same Wi-Fi. |
 
@@ -50,3 +50,14 @@ Host sound: desk-band's sounds are a flute and a theremin, so not reused. The pa
 
 - `python tools/e2e.py [--session]`: headless Chrome, fake mic from a generated sound (written only to `tools/out/`, gitignored), through the real relay.
 - `tools/fake-phones.html?r=ROOM&b=0&modes=follow,random`: simulated players, handy for trying the host with fewer real phones.
+
+## Motion probe (why, and what to look for)
+
+The mic version could not catch quiet breathers and cannot hear breathing in at all. The probe tests a different sensor: the phone held flat against the upper belly while sitting upright, tipping slightly with each breath.
+
+- `motion.js` makes two independent estimates of that tip, in degrees:
+  - **gravity**: low-passed gravity direction minus a 20 s baseline;
+  - **gyroscope**: rotation rate integrated into an angle, slowly leaking back to 0.
+  - Each is a 3-D wobble. The breathing axis is found automatically (main direction of the wobble over the last 20 s), so the probe needs no setup.
+- The phone streams raw samples (`[ms, acc x y z, rot alpha beta gamma]`, ~60-100 a second, batched 10 times a second). The laptop recomputes the same signals, so recorded raw data can be reprocessed later with other filters.
+- What to look for in each take: one clear wave per breath, including very quiet breaths; how big a breath is compared with "holding breath" (the hand-drift noise floor); whether gravity or gyro is cleaner; whether talking looks like breathing.
