@@ -8,18 +8,20 @@ One page for everything: **https://atharva-729.github.io/breathe-together/**
 
 1. **Laptop:** open the page. Click **Start sound**. A room code and QR code appear.
 2. **Each person** scans the QR code with their phone's camera. The same page opens in phone mode.
-   - Optionally type a name, tap **Start**, and allow motion access.
+   - Optionally type a name, tap **Start**, and allow motion access. Volume up (iPhone: silent mode off).
+   - From here on **the phone talks you through everything**, since it sits on your belly where you can't see it.
    - **Sit upright** and hold the phone **flat against your upper belly** with your palm: screen facing out, top edge just below the ribs.
-   - The phone checks posture. When it says "Sitting upright ✓", tap **I'm ready**. If it says you're leaning when you aren't (phones sit tilted on some bellies), tap **I'm sitting upright now: use this**.
-   - **Setup (10 s):** one guided breath in (4 s) and out (6 s). The phone learns which way and how far your breath tips it.
+   - It tells you how to fix your posture ("You're leaning back. Sit up straight.") until you're upright, then says "You're upright now. Let's do the training breath."
+   - **Training breath (10 s):** it says "Breathe in…" (4 s) and "Breathe out…" (6 s). The phone learns which way and how far your breath tips it. If it couldn't feel the breath, it says so and tries again on its own.
+   - If posture reads wrong for someone (phones sit tilted on some bellies), they can tap **I'm sitting upright now: use this**.
    - The person appears in the laptop's player list with a live "lungs" bar and their posture.
-3. **Laptop:** press **Begin**. That starts a 2-minute guided session of 12 cycles: **breathe in 4 s, breathe out 6 s**. The cue and countdown show on the laptop and on every phone.
+3. **Laptop:** press **Begin**. That starts a 2-minute guided session of 12 cycles: **breathe in 4 s, breathe out 6 s**. Every phone says "Breathe in" / "Breathe out" at each change; the cue and countdown also show on the laptop.
 4. **During the session:**
    - The central shape fills as the group breathes in and empties as it breathes out. A dashed ring shows where it should be.
    - Each player has a dot whose size is how full their lungs are. The dot gets a solid ring when they're breathing with the guide.
    - A soft drone swells and brightens with the group's breath. When most people breathe with the guide, a harmony joins in.
-   - If someone's posture stays off for more than 5 s, their phone chimes, vibrates on Android, and flashes red.
-5. **End:** a group sync score (0–100), and for each player how many cycles they were in sync. Each phone also shows its own score.
+   - If someone's posture stays off for more than 5 s, their phone tells them how to fix it (and vibrates on Android).
+5. **End:** a group sync score (0–100), and for each player how many cycles they were in sync. Each phone also says its own score.
 
 Works on iPhone (Safari/Chrome) and Android Chrome. Phones can be on any network; mobile data is fine. Keep the phone screen on.
 

@@ -242,10 +242,12 @@
     <div class="row" style="margin-bottom:0"><input type="text" id="name" placeholder="e.g. Sam" maxlength="24" autocomplete="off"></div>
   </div>
   <div class="card">
-    <p style="margin-top:0">Tap Start and allow motion access.</p>
+    <p style="margin-top:0">Tap Start and allow motion access. After that the phone <b>talks you through everything</b>, so you can keep it on your belly without looking at it.</p>
+    <p class="small">Turn the volume up. iPhone: silent mode off.</p>
     <button id="start" class="primary">Start</button>
   </div>
 </div>
+<div class="card small" id="voiceTxt" style="color:var(--ink)"></div>
 <div id="postureBox" class="hidden">
   <div class="card posture" id="posture">
     <div class="poword" id="poWord">Checking posture&hellip;</div>
@@ -259,6 +261,7 @@
 <div id="postureStep" class="hidden">
   <div class="card"><p style="margin:0">Sit upright. Hold the phone <b>flat against your upper belly</b> with your palm, screen facing out, top edge just below the ribs. Keep it there for the whole session.</p></div>
   <button id="ready" class="primary" disabled>Sit upright first</button>
+  <div class="small" style="margin-top:6px">The training breath starts on its own once you've been upright for a moment.</div>
 </div>
 <div id="main" class="hidden">
   <div class="card cue idle" id="cue">

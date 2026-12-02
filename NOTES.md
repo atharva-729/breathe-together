@@ -95,3 +95,14 @@ The mic version could not catch quiet breathers and cannot hear breathing in at 
   - fake follower: 99 / 99 / 97;
   - fake random breather (own 5–9 s rhythm): 51 / 0 / 59. Chance matches stay below the 0.7 "in sync" line in most cycles.
 - Still to check on real phones: setup success rate across people, and posture readings on different bodies.
+
+## Voice guidance (phone)
+
+- The phone sits on the belly where nobody can see it, so after the Start tap everything is spoken (Web Speech API, the browser's built-in voice; nothing is sent anywhere):
+  - posture advice until upright;
+  - "You're upright now. Let's do the training breath.", which then starts on its own;
+  - the training breath's in/out;
+  - success, or why it failed, with an automatic retry;
+  - every "Breathe in / Breathe out" of the session, posture reminders, and the score at the end.
+- On iPhone, speech has to start inside a tap, so Start speaks a short "Okay." first. The ringer switch must be off.
+- Headless test: the simulated phone went from upright to setup with no tap; sync per cycle 94 / 100 / 100, follower 100 / 100 / 97, random 80 / 0 / 63.
