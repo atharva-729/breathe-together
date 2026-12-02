@@ -170,3 +170,15 @@ The mic version could not catch quiet breathers and cannot hear breathing in at 
   - "iPhone: tap Allow" (iPhones only);
   - Start.
 - The explanations stay on the laptop's "How it works" panel, for the presenter.
+
+## Up to 20 people; a laptop screen for whoever runs it
+
+- Measured with `python tools/e2e_crowd.py` (fake phones, each on its own relay connection at 12 messages a second, silent):
+  - 8, 12, 16 and 20 people: every phone arrived at the full 12 messages a second, and everyone was scored (sync 92–99).
+  - The relay is not the limit; the screen was. The ring of bubbles already overlapped at 8 people on a 1366×650 laptop screen.
+- The people area is now a grid of tiles: bubble, name, step, sync, live trace. The tiles shrink to fit, and the group's shape sits in a column on the left. 20 people stay readable at 1366×650. Past 8 people, colours are spread around the colour wheel.
+- The laptop's first screen is for whoever runs the session. It fits without scrolling at 1366×650:
+  - four short steps;
+  - a "Tell everyone" box (right hand, flat on the upper belly; screen facing the belly; sit upright; iPhone: Allow);
+  - "up to 20 people".
+- "How it works" is folded underneath. The header is one row.

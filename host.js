@@ -7,6 +7,13 @@
   const $ = (id) => document.getElementById(id);
   const R = window.Relay, C = window.CONFIG;
   const COLORS = ["#5aa8ff", "#ff8a5a", "#3dd6a3", "#c792ff", "#ffc23d", "#ff6b9a", "#6be0ff", "#b8e05a"];
+  // past the first 8 colours: spread the rest around the colour wheel (golden angle), as #rrggbb so "+55" alpha works
+  const colorFor = (k) => {
+    if (k < COLORS.length) return COLORS[k];
+    const h = (k * 137.5 + 20) % 360, sat = 0.7, l = 0.66;
+    const f = (n) => { const a = (n + h / 30) % 12, c = l - sat * Math.min(l, 1 - l) * Math.max(-1, Math.min(a - 3, 9 - a, 1)); return Math.round(255 * c).toString(16).padStart(2, "0"); };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  };
   const q = new URLSearchParams(location.search);
   const CYC = C.IN_S + C.OUT_S;
   let CYCLES = 1;   // set from the session-length slider (?secs= presets it, for tests)
@@ -92,7 +99,7 @@
     let p = players.get(id);
     if (p) return p;
     joined++;
-    p = { id, num: joined, color: COLORS[(joined - 1) % COLORS.length], seen: 0, last: null, b: 0, full: 0.5, with: false, silent: false,
+    p = { id, num: joined, color: colorFor(joined - 1), seen: 0, last: null, b: 0, full: 0.5, with: false, silent: false,
           hist: [], trace: [], samples: [], cycles: [], first: null, warnings: 0, wasWarn: false };
     p.el = document.createElement("div"); p.el.className = "pc"; p.el.style.setProperty("--c", p.color);
     p.el.innerHTML = `<div class="pc-h"><b class="nm"></b><span class="st"></span><span class="lag"></span></div>` +
@@ -319,16 +326,75 @@
   // ---------- visual ----------
   const cv = $("viz"), g2 = cv.getContext("2d");
   let harmGlow = 0;
+  // Layout: a top band (status, cue word, group sync); under it the group's shape in a column on the left and one tile
+  // per person in a grid that always fits the screen. Measured with tools/e2e_crowd.py: 20 people on a 1366 x 650
+  // laptop screen stay readable, and the relay delivers every message.
+  const TOP = 80;
+  function gridFor(n, w, h) {   // the column count that gives the biggest tiles (about 1.75 : 1, at most 340 x 194)
+    let best = { c: 1, r: n, th: 0 };
+    for (let c = 1; c <= n; c++) {
+      const r = Math.ceil(n / c), th = Math.min(194, h / r, w / c / 1.75);
+      if (th > best.th) best = { c, r, th };
+    }
+    best.tw = Math.min(w / best.c, best.th * 1.75);
+    return best;
+  }
+  const fit = (str, maxW) => {   // shorten text with "…" so it stays inside its tile
+    if (g2.measureText(str).width <= maxW) return str;
+    while (str.length > 1 && g2.measureText(str + "…").width > maxW) str = str.slice(0, -1);
+    return str + "…";
+  };
+  const F = "-apple-system, system-ui, sans-serif";
+  // one person: bubble (size = how full their lungs are, thick ring when breathing with the guide), name, their step,
+  // sync so far, and a live trace of their breathing over the dashed guide curve
+  function drawTile(p, x0, y0, tw, th, now) {
+    const x = x0 + 5, y = y0 + 5, w = tw - 10, h = th - 10, m2 = p.last || {}, ready = m2.st === 2 && !p.silent;
+    g2.globalAlpha = p.silent ? 0.4 : 1;
+    g2.fillStyle = "rgba(255,255,255,.035)"; g2.strokeStyle = p.color; g2.lineWidth = p.with ? 3 : 1;
+    g2.beginPath(); if (g2.roundRect) g2.roundRect(x, y, w, h, 12); else g2.rect(x, y, w, h); g2.fill(); g2.stroke();
+    const fs = Math.round(Math.max(11, Math.min(19, h * 0.12))), fs2 = Math.round(fs * 0.82), pad = Math.max(6, h * 0.06);
+    const rMax = Math.min(h * 0.17, w * 0.13), bx = x + pad + rMax, by = y + pad + rMax, rr = rMax * (0.35 + 0.65 * p.full);
+    g2.fillStyle = p.color + "55"; g2.beginPath(); g2.arc(bx, by, rr, 0, Math.PI * 2); g2.fill();
+    g2.lineWidth = p.with ? 4 : 1.5; g2.strokeStyle = p.color; g2.beginPath(); g2.arc(bx, by, rr, 0, Math.PI * 2); g2.stroke();
+    const tx = bx + rMax + pad, tmax = x + w - pad - tx;
+    const po = m2.po;
+    let st = !ready ? stageOf(p) : po && !po[0] ? [`not upright (${po[2]}°)`, BAD]
+      : [(sess.state === "idle" ? "training done ✓" : "upright ✓") + (m2.wk ? " · weak signal" : ""), OK];
+    if (p.warnings && ready) st = [st[0] + ` · ${p.warnings} posture warning${p.warnings > 1 ? "s" : ""}`, st[1]];
+    g2.textAlign = "left"; g2.textBaseline = "middle";
+    g2.fillStyle = "#eef0f6"; g2.font = `700 ${fs}px ${F}`; g2.fillText(fit(nameOf(p), tmax), tx, by - fs * 0.55);
+    g2.fillStyle = st[1]; g2.font = `600 ${fs2}px ${F}`; g2.fillText(fit(st[0], tmax), tx, by + fs * 0.6);
+    let ty = by + rMax + pad * 0.6;
+    const s = playerStats(p);
+    if (s.n) { g2.textBaseline = "top"; g2.fillStyle = "#eef0f6"; g2.font = `700 ${fs2}px ${F}`; g2.fillText(fit(`sync ${s.sync} · ${s.done} of ${s.n} in sync`, w - 2 * pad), x + pad, ty); }
+    ty += fs2 + 5;
+    const trX = x + pad, trW = w - 2 * pad, trH = y + h - pad - ty;
+    if (trH > 10) {
+      g2.fillStyle = "rgba(255,255,255,.04)"; g2.fillRect(trX, ty, trW, trH);
+      const X = (t) => trX + ((t - (now - TRACE_MS)) / TRACE_MS) * trW, Yb = (v) => ty + trH / 2 - (Math.max(-1.2, Math.min(1.2, v)) / 1.2) * (trH / 2 - 2);
+      if (sess.state === "running") {
+        g2.strokeStyle = "rgba(238,240,246,.35)"; g2.lineWidth = 1.5; g2.setLineDash([4, 4]); g2.beginPath();
+        for (let k = 0; k <= 60; k++) { const t = now - TRACE_MS + (k / 60) * TRACE_MS; if (t < sess.t0) continue; const v = guideAt(t) * 2 - 1; k && t - TRACE_MS / 60 >= sess.t0 ? g2.lineTo(X(t), Yb(v)) : g2.moveTo(X(t), Yb(v)); }
+        g2.stroke(); g2.setLineDash([]);
+      }
+      if (p.trace.length > 1) {
+        g2.strokeStyle = p.color; g2.lineWidth = 2; g2.beginPath();
+        p.trace.forEach(([t, v], k) => (k ? g2.lineTo(X(t), Yb(v)) : g2.moveTo(X(t), Yb(v))));
+        g2.stroke();
+      }
+    }
+    g2.globalAlpha = 1;
+  }
   function draw() {
     const d = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
     g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, H);
     const { act, outs } = grp;
-    const ph = phaseNow(), cx = W / 2, cy = H / 2 - 20, m = Math.min(W, H);
-    const BLOCK = 112, bubMax = Math.min(46, m * 0.06);                 // stats block under each bubble, biggest bubble
-    const ry = Math.max(80, Math.min(H * 0.34, H / 2 - BLOCK - bubMax - 10)), rx = Math.max(ry, Math.min(W * 0.36, W / 2 - 110));
-    const r1 = Math.min(m * 0.18, ry * 0.58), r0 = r1 * 0.4, ringR = ry;
-    const warm = ph.ph === "out", cool = ph.ph === "in";
+    const list = [...players.values()], now = performance.now(), any = list.length > 0;
+    const ph = phaseNow(), colW = any ? Math.min(W * 0.3, 330) : W;
+    const cx = colW / 2, cy = any ? TOP + (H - TOP) / 2 : H / 2 - 20;
+    const r1 = any ? Math.min(colW * 0.4, (H - TOP) * 0.36) : Math.min(Math.min(W, H) * 0.18, 150), r0 = r1 * 0.4;
+    const warm = ph.ph === "out";
     harmGlow += ((harmony ? 1 : 0) - harmGlow) * 0.08;
 
     // guide: a thin ring that opens as everyone should breathe in, and closes as they breathe out
@@ -351,54 +417,17 @@
     // cue: the word at the top, the countdown inside the shape
     if (ph.ph === "in" || ph.ph === "out") {
       g2.textAlign = "center"; g2.textBaseline = "top";
-      g2.fillStyle = warm ? "#ff9a5a" : "#5aa8ff"; g2.font = `800 46px -apple-system, system-ui, sans-serif`;
-      g2.fillText(ph.ph === "in" ? "Breathe in" : "Breathe out", cx, 8);
+      g2.fillStyle = warm ? "#ff9a5a" : "#5aa8ff"; g2.font = `800 46px ${F}`;
+      g2.fillText(ph.ph === "in" ? "Breathe in" : "Breathe out", W / 2, 8);
       g2.textBaseline = "middle";
-      g2.fillStyle = "#14151a"; g2.font = `800 ${Math.round(r1 * 0.45)}px -apple-system, system-ui, sans-serif`;
+      g2.fillStyle = "#14151a"; g2.font = `800 ${Math.round(r1 * 0.45)}px ${F}`;
       g2.fillText(String(Math.ceil(ph.left / 1000)), cx, cy);
     }
-    // one bubble per person around the shape; size = how full their lungs are, solid ring when breathing with the guide.
-    // Their stats sit right under it: name, ready / posture, sync so far, and a live trace of their breathing (the belly
-    // going up and down) with the guide curve behind it.
-    const list = [...players.values()], now = performance.now(), F = "-apple-system, system-ui, sans-serif";
-    list.forEach((p, i) => {
-      // offset by half a step so nobody sits straight above the centre (their stats would cover the shape)
-      const a = -Math.PI / 2 + Math.PI / Math.max(1, list.length) + (i / Math.max(1, list.length)) * Math.PI * 2;
-      const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry, rr = bubMax * (0.35 + 0.65 * p.full);
-      const m2 = p.last || {}, ready = m2.st === 2 && !p.silent;
-      g2.globalAlpha = p.silent ? 0.35 : 1;
-      g2.fillStyle = p.color + "55"; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.fill();
-      g2.lineWidth = p.with ? 5 : 1.5; g2.strokeStyle = p.color; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.stroke();
-      let ty = y + bubMax + 8;
-      g2.textAlign = "center"; g2.textBaseline = "top";
-      g2.fillStyle = "#eef0f6"; g2.font = `700 19px ${F}`; g2.fillText(nameOf(p), x, ty); ty += 23;
-      // status: setting up / posture
-      const po = m2.po;
-      let st = !ready ? stageOf(p) : po && !po[0] ? [`not upright (${po[2]}°)`, BAD]
-        : [(sess.state === "idle" ? "training done ✓ · upright" : "upright ✓") + (m2.wk ? " · weak signal" : ""), OK];
-      if (p.warnings && ready) st = [st[0] + ` · ${p.warnings} posture warning${p.warnings > 1 ? "s" : ""}`, st[1]];
-      g2.fillStyle = st[1]; g2.font = `600 15px ${F}`; g2.fillText(st[0], x, ty); ty += 20;
-      // sync so far
-      const s = playerStats(p);
-      if (s.n) { g2.fillStyle = "#eef0f6"; g2.font = `700 16px ${F}`; g2.fillText(`sync ${s.sync} · ${s.done} of ${s.n} cycles in sync`, x, ty); }
-      ty += 22;
-      // breath trace (last 15 s): their breathing in their colour, the guide dashed behind it
-      const tw = 170, th = 34, tx = x - tw / 2;
-      g2.fillStyle = "rgba(255,255,255,.04)"; g2.fillRect(tx, ty, tw, th);
-      const X = (t) => tx + ((t - (now - TRACE_MS)) / TRACE_MS) * tw, Yb = (v) => ty + th / 2 - (Math.max(-1.2, Math.min(1.2, v)) / 1.2) * (th / 2 - 2);
-      if (sess.state === "running") {
-        g2.strokeStyle = "rgba(238,240,246,.35)"; g2.lineWidth = 1.5; g2.setLineDash([4, 4]); g2.beginPath();
-        for (let k = 0; k <= 60; k++) { const t = now - TRACE_MS + (k / 60) * TRACE_MS; if (t < sess.t0) continue; const v = guideAt(t) * 2 - 1; k && t - TRACE_MS / 60 >= sess.t0 ? g2.lineTo(X(t), Yb(v)) : g2.moveTo(X(t), Yb(v)); }
-        g2.stroke(); g2.setLineDash([]);
-      }
-      if (p.trace.length > 1) {
-        g2.strokeStyle = p.color; g2.lineWidth = 2; g2.beginPath();
-        p.trace.forEach(([t, v], k) => (k ? g2.lineTo(X(t), Yb(v)) : g2.moveTo(X(t), Yb(v))));
-        g2.stroke();
-      }
-      g2.globalAlpha = 1;
-    });
-    if (!list.length) { g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillStyle = "#8b90a3"; g2.font = `600 18px ${F}`; g2.fillText("No one yet: scan the code to join", cx, cy + r1 + 40); }
+    if (any) {
+      const gx = colW, gw = W - colW - 10, gh = H - TOP - 10, G = gridFor(list.length, gw, gh);
+      const ox = gx + (gw - G.c * G.tw) / 2, oy = TOP + (gh - G.r * G.th) / 2;
+      list.forEach((p, i) => drawTile(p, ox + (i % G.c) * G.tw, oy + Math.floor(i / G.c) * G.th, G.tw, G.th, now));
+    } else { g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillStyle = "#8b90a3"; g2.font = `600 18px ${F}`; g2.fillText("No one yet: scan the code to join", cx, cy + r1 + 40); }
     // top-left status, top-right live group sync (big enough to read on a shared screen)
     g2.textAlign = "left"; g2.textBaseline = "top"; g2.fillStyle = "#8b90a3"; g2.font = `600 18px ${F}`;
     if (sess.state === "idle" && list.length) {
@@ -422,11 +451,11 @@
     if (sess.state !== "idle") {
       const gs = groupScore();
       g2.textAlign = "right"; g2.fillText("Group sync", W - 18, 14);
-      g2.fillStyle = "#3dd6a3"; g2.font = `800 48px ${F}`; g2.fillText(gs == null ? "–" : gs, W - 18, 38);
+      g2.fillStyle = "#3dd6a3"; g2.font = `800 40px ${F}`; g2.fillText(gs == null ? "–" : gs, W - 18, 36);
     }
     const ex = explainOpen();
     $("explain").classList.toggle("hidden", !ex);
-    $("explainBtn").textContent = ex ? "Hide how it works" : "How it works";
+    $("explainBtn").textContent = ex ? "Hide instructions" : "Instructions";
     $("howto").classList.toggle("hidden", sess.state !== "idle" || ex);
     $("howto").classList.toggle("compact", list.length > 0);
     requestAnimationFrame(draw);
@@ -436,7 +465,6 @@
   function explainOpen() { return explainManual !== null ? explainManual : players.size === 0 && sess.state === "idle"; }
   $("explainBtn").onclick = () => { explainManual = !explainOpen(); };
   $("explainClose").onclick = () => { explainManual = false; };
-  const easeInOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
   requestAnimationFrame(draw);
 
   // player cards on a timer (keeps going when the tab is in the background)
