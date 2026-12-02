@@ -5,7 +5,7 @@
     // ---- rhythm --------------------------------------------------------------------------------------------
     IN_S: 4,                  // breathe in
     OUT_S: 6,                 // breathe out
-    SESSION_S: 30,            // default session length; the laptop has a slider (SESSION_MIN_S..SESSION_MAX_S)
+    SESSION_S: 120,           // default session length; the laptop has a slider (SESSION_MIN_S..SESSION_MAX_S)
     SESSION_MIN_S: 15,
     SESSION_MAX_S: 300,       // cycles = round(length / (IN_S + OUT_S)), at least 1
 
@@ -19,6 +19,11 @@
     // ---- phone: setup (one guided breath, IN_S in + OUT_S out) ---------------------------------------------
     CAL_MIN_SWING_DEG: 0.4,   // the setup breath must tip the phone at least this much, or setup asks again
     CAL_MIN_CORR: 0.3,        // ... and follow the in/out cue at least this well (correlation)
+    CAL_LENIENT_FROM_TRY: 3,  // from this try on, setup takes any breath that clears the lenient bar below ...
+    CAL_LENIENT_SWING_DEG: 0.15, //  ... a smaller tip (weak sensors, firm bellies) ...
+    CAL_LENIENT_CORR: 0.15,   // ... that follows the cue at least a little. Such a phone is "ready (weak signal)".
+    CAL_GIVE_UP_TRY: 4,       // after this many tries setup stops asking: the person is ready with the best breath it got
+    CAL_AMP_FLOOR_DEG: 0.12,  // never scale the breath by less than this, so sensor noise on a weak phone stays small
     BREATH_CLAMP: 1.5,        // breath value sent = tilt / (half the setup breath's swing), clamped to +-this
 
     // ---- posture (phone flat against the belly, sitting upright) ------------------------------------------
@@ -27,6 +32,8 @@
     POSTURE_HYST_DEG: 3,      // ... and it's upright again only below POSTURE_MAX_TILT_DEG - this
     POSTURE_WARN_S: 5,        // ping after posture has been off this long
     POSTURE_REPEAT_S: 15,     // ping again this often while it stays off
+    POSTURE_ADOPT_S: 12,      // setup: not upright after this long -> take the current position as this person's upright
+    NO_MOTION_HELP_S: 2.5,    // no motion readings this long after Start -> full-screen help on the phone
 
     // ---- network -------------------------------------------------------------------------------------------
     SEND_HZ: 12,              // phone -> laptop messages a second (each is a few numbers)

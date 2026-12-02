@@ -2,6 +2,12 @@
 // The phone rests flat against the upper belly while sitting upright and feels each breath from its tilt.
 // Flow: Start (motion access, on a tap) -> sit upright (posture check) -> setup: one guided breath in + out, which
 // learns the breathing direction and size -> stream "how full are my lungs" + posture to the laptop.
+// Phones differ a lot (noisy accelerometers, no gyroscope, blocked sensors), so no step can get stuck:
+//   - three sensor readings are kept side by side (accelerometer tilt, gyroscope angle, the browser's orientation)
+//     and setup uses whichever one shows the training breath best;
+//   - not upright after POSTURE_ADOPT_S: the current position becomes this person's upright;
+//   - setup gets more lenient from CAL_LENIENT_FROM_TRY and stops asking after CAL_GIVE_UP_TRY ("weak signal");
+//   - no motion readings at all: a full-screen page says why and how to fix it on this kind of phone.
 // The phone sits on the belly where nobody can see it, so after the one Start tap everything is spoken (Web Speech):
 // posture instructions, the training breath, every breathe in / out of the session, posture reminders, the result.
 (() => {
@@ -10,18 +16,22 @@
   const C = window.CONFIG, M = window.Motion;
   const q = new URLSearchParams(location.search);
   const link = new PhoneLink("motion");
-  const bm = new M.BreathMotion();
+  const bm = new M.BreathMotion();    // accelerometer (+ gyroscope) from devicemotion
+  const bmO = new M.BreathMotion();   // the browser's own orientation (deviceorientation), second opinion / fallback
   let ref = null;
   try { ref = JSON.parse(localStorage.getItem("bt.upright") || "null"); } catch {}
   const posture = new M.Posture(C, ref);
 
   // state codes sent to the laptop (numbers only): 0 joined, 1 setting up, 2 ready, 3 no motion readings
   let st = 0, started = false, cal = null, calRun = null, lastMotion = 0, audio = null, flashUntil = 0;
+  let lastAcc = 0, startedAt = 0, nEv = 0, hz = 0, weak = false, nudged = false, denied = false;
+  const vec = { acc: null, gyro: null, ori: null };   // latest breathing-tilt vector from each sensor reading (degrees)
+  setInterval(() => { hz = nEv; nEv = 0; }, 1000);
   // hands-free flow: "intro" -> "posture" (talks until upright) -> "setup" (training breath) -> "ready" (session)
-  let flow = "intro", uprightSince = null, lastPostureSay = 0, talking = false;
+  let flow = "intro", uprightSince = null, lastPostureSay = 0, talking = false, postureSince = 0;
   let trainStage = null, tries = 0;   // for the laptop: which step of the training breath, and which attempt
   let dg = [0, 0, 0], b = 0, po = null;
-  window.__phone = { get b() { return b; }, get st() { return st; }, get cal() { return cal; }, get po() { return po; }, target: () => target() };
+  window.__phone = { get b() { return b; }, get st() { return st; }, get cal() { return cal; }, get po() { return po; }, get hz() { return hz; }, target: () => target() };
 
   $("name").value = link.name || "";
   $("name").addEventListener("input", () => { link.name = $("name").value.trim().slice(0, 24); try { localStorage.setItem("bt.name", link.name); } catch {} });
@@ -57,34 +67,81 @@
   // ---------- motion ----------
   function onMotion(e) {
     const a = e.accelerationIncludingGravity, w = e.rotationRate;
-    if (!a || a.x == null) return;
-    const t = performance.now(); lastMotion = t;
+    if (!a || a.x == null) return;   // some phones send empty motion events: deviceorientation takes over
+    const t = performance.now(); lastMotion = lastAcc = t; nEv++;
     const acc = [a.x, a.y, a.z];
     const out = bm.push(t, acc, w && w.alpha != null ? [w.alpha, w.beta, w.gamma] : null);
-    dg = out.dg;
+    vec.acc = out.dg; vec.gyro = out.dy;
+    sample(t, acc);
+  }
+  function onOrient(e) {
+    if (e.beta == null || e.gamma == null) return;
+    const t = performance.now(), acc = M.gravityFromOrientation(e.beta, e.gamma);
+    vec.ori = bmO.push(t, acc, null).dg;
+    if (t - lastAcc > 1000) { lastMotion = t; nEv++; sample(t, acc); }   // no accelerometer: orientation drives everything
+  }
+  // one reading: posture, the training breath's samples, and the breath value sent to the laptop
+  function sample(t, acc) {
+    dg = vec.acc || vec.ori || dg;
     po = posture.push(t, acc);
     if (po.ping) ping();
-    if (calRun) calRun.samples.push({ dg: dg.slice(), g: calRun.g });
-    if (cal) b = Math.max(-C.BREATH_CLAMP, Math.min(C.BREATH_CLAMP, (dg[0] * cal.axis[0] + dg[1] * cal.axis[1] + dg[2] * cal.axis[2]) / cal.amp));
+    if (calRun) calRun.samples.push({ acc: vec.acc && vec.acc.slice(), gyro: vec.gyro && vec.gyro.slice(), ori: vec.ori && vec.ori.slice(), g: calRun.g });
+    const v = cal && vec[cal.src];
+    if (v) b = Math.max(-C.BREATH_CLAMP, Math.min(C.BREATH_CLAMP, (v[0] * cal.axis[0] + v[1] * cal.axis[1] + v[2] * cal.axis[2]) / cal.amp));
   }
   const motionOK = () => performance.now() - lastMotion < 1000;
 
   $("start").addEventListener("click", async () => {
+    // a name, so people can find themselves on the big screen (asked once; a second tap goes on without one)
+    if (!link.name && !nudged) {
+      nudged = true; $("nameCard").classList.add("need"); $("nameNeed").classList.remove("hidden"); $("name").focus();
+      return;
+    }
     if (canSpeak) { const u = new SpeechSynthesisUtterance("Okay."); u.volume = 0.6; speechSynthesis.speak(u); }   // unlocks speech on iPhone (must be in the tap)
     try {
       if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
         const p = await DeviceMotionEvent.requestPermission();
-        if (p !== "granted") { alert("Motion access was not allowed. Reload the page and allow it."); return; }
+        if (p !== "granted") { denied = true; noMotionHelp(true); return; }
       }
-    } catch (err) { alert("Could not ask for motion access: " + err.message); return; }
+    } catch (err) { denied = true; noMotionHelp(true); return; }
     window.addEventListener("devicemotion", onMotion);
+    window.addEventListener("deviceorientation", onOrient);
     try { audio = new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch {}   // posture chime (needs this tap)
     try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch {}
-    started = true;
+    started = true; startedAt = performance.now(); postureSince = startedAt;
     $("intro").classList.add("hidden"); $("postureBox").classList.remove("hidden"); $("postureStep").classList.remove("hidden");
     flow = "posture"; lastPostureSay = performance.now() + 3000;   // let the intro finish before posture advice
     say("Sit upright, and hold the phone flat against your upper belly, screen facing out. I'll tell you when you're ready.");
-    setTimeout(() => { if (!lastMotion) $("poDetail").textContent = "No motion readings. On iPhone: allow Motion & Orientation access; reload and tap Start again."; }, 2000);
+  });
+
+  // ---------- no motion readings: say so out loud and show how to fix it, full screen ----------
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const inApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|Teams|LinkedIn|Snapchat|; wv\)/i.test(navigator.userAgent);
+  let helpShown = false;
+  function noMotionHelp(show) {
+    if (!show) { if (helpShown) { helpShown = false; $("noMotion").classList.add("hidden"); } return; }
+    if (helpShown) return;
+    helpShown = true;
+    const worked = lastMotion > 0;
+    $("nmTitle").textContent = worked ? "The motion sensor stopped" : "This phone isn't sending motion readings";
+    $("nmWhy").textContent = worked ? "That happens when the screen turns off or you switch apps. Keep this page open and the screen on: it carries on by itself."
+      : denied ? "Motion access was turned down, so your breathing can't be felt." : "The browser is blocking the motion sensor, or the app you opened this in doesn't pass it on.";
+    $("nmSteps").classList.toggle("hidden", worked);
+    $("nmIOS").classList.toggle("hidden", !isIOS); $("nmAndroid").classList.toggle("hidden", isIOS);
+    $("nmInApp").classList.toggle("strong", inApp);
+    $("nmUrl").textContent = location.href;
+    $("noMotion").classList.remove("hidden");
+    say(worked ? "I lost the motion sensor. Keep this page open, and the screen on." : "I can't read this phone's motion sensor. Please look at the screen.");
+  }
+  setInterval(() => {
+    if (!started || denied) return;
+    const since = performance.now() - Math.max(lastMotion, startedAt);
+    if (since > C.NO_MOTION_HELP_S * 1000) noMotionHelp(true); else if (motionOK()) noMotionHelp(false);
+  }, 500);
+  $("nmReload").addEventListener("click", () => location.reload());
+  $("nmCopy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(location.href); $("nmCopy").textContent = "Link copied: paste it in Chrome or Safari"; }
+    catch { $("nmCopy").textContent = "Copy didn't work: press and hold the link below"; }
   });
   if (q.has("auto")) setTimeout(() => $("start").click(), 300);   // tests only
 
@@ -119,6 +176,14 @@
         talking = false;
         if (flow === "posture" && po.ok) setup();
       }
+    } else if (now - postureSince > C.POSTURE_ADOPT_S * 1000) {
+      // still not "upright" after a while: maybe a reclining chair, a round belly, or the phone held another way.
+      // Don't hold them up: this position becomes their upright for today (not saved on the phone).
+      talking = true;
+      posture.setUpright();
+      await say("Okay, I'll use the way you're sitting now. Let's do the training breath.");
+      talking = false;
+      if (flow === "posture") setup();
     } else {
       uprightSince = null;
       if (now - lastPostureSay > 7000) { lastPostureSay = now; say(postureSpeech(po)); }
@@ -148,7 +213,7 @@
         await sleep(30);
       }
     }
-    const c = M.calibrateBreath(calRun.samples, C);
+    const c = calibrate(calRun.samples);
     calRun = null;
     if (!c.ok) {
       st = 0; trainStage = "retry-" + c.why;
@@ -161,13 +226,37 @@
       await say((c.why === "still" ? "I couldn't feel that breath. Press the phone flat against your belly, and breathe into your belly."
         : "That breath didn't follow my voice. Breathe in when I say in, and out when I say out.") + " Let's try again.");
       $("overlay").classList.add("hidden");
-      flow = "posture"; trainStage = null; uprightSince = null; lastPostureSay = performance.now();
+      flow = "posture"; trainStage = null; uprightSince = null; lastPostureSay = performance.now(); postureSince = performance.now();
       return;
     }
-    cal = c; st = 2; flow = "ready"; trainStage = null;
-    say("Training done. Keep the phone where it is. The session will start soon.");
-    $("info").textContent = `Setup: your breath tips the phone ${c.swing.toFixed(1)}° · followed the cue ${Math.round(c.corr * 100)}%`;
+    cal = c; st = 2; flow = "ready"; trainStage = null; weak = !!c.weak;
+    say(weak ? "Training done. Your breathing is hard to feel on this phone, so keep it pressed a little more firmly. The session will start soon."
+      : "Training done. Keep the phone where it is. The session will start soon.");
+    $("info").textContent = `Setup: your breath tips the phone ${c.swing.toFixed(1)}° · followed the cue ${Math.round(c.corr * 100)}% · sensor: ${SRC[c.src]}` +
+      (weak ? " · weak signal" : "") + ` · ${hz} readings/s`;
     $("overlay").classList.add("hidden"); $("postureStep").classList.add("hidden"); $("main").classList.remove("hidden");
+  }
+  // The training breath, read by each sensor this phone has. The strict bar first; from CAL_LENIENT_FROM_TRY a lower
+  // bar; from CAL_GIVE_UP_TRY the best of what there is, so nobody stays stuck in training ("weak signal").
+  const SRC = { acc: "accelerometer", gyro: "gyroscope", ori: "orientation" };
+  function calibrate(samples) {
+    const res = [];
+    for (const src of ["acc", "ori", "gyro"]) {
+      const ss = samples.filter((s) => s[src]).map((s) => ({ dg: s[src], g: s.g }));
+      if (ss.length < 20 || ss.length < samples.length * 0.8) continue;   // this sensor wasn't really there
+      res.push({ src, strict: M.calibrateBreath(ss, C, false), lenient: M.calibrateBreath(ss, C, true) });
+    }
+    const best = (key) => res.filter((r) => r[key].ok).sort((a, b) => b[key].corr - a[key].corr)[0];
+    let r = best("strict");
+    if (r) return Object.assign(r.strict, { src: r.src, weak: false });
+    if (tries >= C.CAL_LENIENT_FROM_TRY && (r = best("lenient"))) return Object.assign(r.lenient, { src: r.src, weak: true });
+    if (tries >= C.CAL_GIVE_UP_TRY) {
+      const any = res.filter((x) => x.strict.axis).sort((a, b) => b.strict.corr * b.strict.swing - a.strict.corr * a.strict.swing)[0];
+      if (any) return Object.assign(any.strict, { ok: true, src: any.src, weak: true });
+      return { ok: true, weak: true, src: res[0] ? res[0].src : "acc", axis: [0, 0, 1], amp: C.CAL_AMP_FLOOR_DEG, swing: 0, corr: 0 };
+    }
+    // what to tell them: the main sensor's reason (accelerometer, else whatever there is)
+    return res[0] ? res[0].strict : { ok: false, why: "still", swing: 0, corr: 0 };
   }
   $("ready").addEventListener("click", setup);
   $("ovRetry").addEventListener("click", () => { if (!calRun) setup(); });
@@ -175,13 +264,13 @@
 
   // ---------- stream to the laptop: a few numbers, SEND_HZ times a second ----------
   // sg = the exact step this person is on, so whoever runs the laptop can start when everyone's training is done
-  const stage = () => !started ? "start" : !motionOK() ? "nomotion" : flow === "ready" ? "ready"
+  const stage = () => denied ? "denied" : !started ? "start" : !motionOK() ? "nomotion" : flow === "ready" ? "ready"
     : flow === "setup" ? "train-" + (trainStage || "get")
     : !po ? "posture" : po.ok ? "upright"
     : "posture-" + (Math.abs(po.back) >= Math.abs(po.side) ? (po.back > 0 ? "back" : "fwd") : "side");
   setInterval(() => {
     const code = !started ? 0 : !motionOK() ? 3 : st;
-    link.send({ t: "s", b: code === 2 ? Math.round(b * 100) / 100 : 0, st: code, rt: link.rtt, sg: stage(), tr: tries,
+    link.send({ t: "s", b: code === 2 ? Math.round(b * 100) / 100 : 0, st: code, rt: link.rtt, sg: stage(), tr: tries, wk: weak ? 1 : 0, hz,
       po: po ? [po.ok ? 1 : 0, po.warn ? 1 : 0, Math.round(po.tilt)] : null });
   }, 1000 / C.SEND_HZ);
 

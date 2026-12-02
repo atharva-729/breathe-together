@@ -116,3 +116,29 @@ The mic version could not catch quiet breathers and cannot hear breathing in at 
   - Begin is in the header. The QR card is small, in the bottom-left corner.
   - Before anyone begins, a "How to join" box sits at the bottom of the screen.
 - Headless test: SimPhone 94 / 100 / 100, follower 99 / 99 / 97, random 84 / 0 / 80.
+
+## After the first group demo (6 people)
+
+- What went wrong:
+  - Begin was pressed before anyone had trained.
+  - Phones with motion blocked showed only small text, and nobody looks at a phone that's on their belly.
+  - One phone never felt the breath.
+  - Sessions were too short.
+  - The QR card and the picture covered a person's bubble.
+  - Names were missing ("Player 4").
+- No step can get stuck now:
+  - **Sensors**: the phone reads the accelerometer tilt, the gyroscope angle and the browser's own orientation (`deviceorientation`) side by side. Setup uses whichever shows the training breath best. Orientation also takes over when a phone sends empty motion events.
+  - **Posture**: not upright after 12 s (`POSTURE_ADOPT_S`), for example a reclining chair? That position becomes the person's upright for today.
+  - **Setup**: the normal bar on tries 1–2. A lower bar from try 3 (`CAL_LENIENT_*`). After try 4 the phone takes the best breath it has. A phone that passes like this is "ready · weak signal" on both screens.
+  - **No motion readings**: after 2.5 s, a full-screen page on the phone says it out loud and shows the fix for that phone. iPhone: close the tab and rescan; a reload doesn't ask again after a "Don't allow". Android: allow Motion sensors in site settings. In-app browsers: copy the link into Chrome or Safari. The laptop shows "no motion readings · help is on their phone".
+- Laptop:
+  - Begin stays off until everyone here is trained. "Begin anyway" covers a phone that never gets there.
+  - The default session is 2 min.
+  - The QR code and the picture sit in their own left column.
+  - The phone asks for a name once before Start.
+- Headless (`python tools/e2e_hard.py`):
+  - no-motion phone: help page shown;
+  - reclined 30°: ready after 24 s;
+  - 0.25° breath in 0.5° jitter: ready (weak signal), followed the cue 87%;
+  - orientation-only phone: ready, followed the cue 94%.
+- `tools/e2e.py` still gives SimPhone 94 / 100 / 100.

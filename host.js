@@ -15,7 +15,8 @@
   const WARN = "#ffc23d", BAD = "#ff5a6a", OK = "#3dd6a3", TRAIN = "#5aa8ff";
   const STAGE = {
     start: ["opened the page · hasn't tapped Start", WARN, "start"],
-    nomotion: ["no motion readings · allow motion access", BAD, "start"],
+    nomotion: ["no motion readings · help is on their phone", BAD, "sensor"],
+    denied: ["motion access turned down · help is on their phone", BAD, "sensor"],
     posture: ["fixing posture", WARN, "posture"],
     "posture-back": ["fixing posture · leaning back", WARN, "posture"],
     "posture-fwd": ["fixing posture · hunched forward", WARN, "posture"],
@@ -32,6 +33,7 @@
     const m = p.last || {};
     if (p.silent) return ["not sending", "#8b90a3", "gone"];
     const s = STAGE[m.sg] || (m.st === 2 ? STAGE.ready : m.st === 3 ? STAGE.nomotion : m.st === 1 ? STAGE["train-get"] : STAGE.start);
+    if (s[2] === "ready" && m.wk) return ["training done ✓ · weak signal", OK, "ready"];
     return m.tr > 1 && s[2] === "training" ? [s[0] + ` (try ${m.tr})`, s[1], s[2]] : s;
   }
   const M = window.Motion;
@@ -163,23 +165,23 @@
     sess.state = "running"; sess.t0 = t0; sess.scored = 0; sess.lastPh = null;
     $("end").classList.add("hidden");
     $("begin").textContent = "Stop"; lenEl.disabled = true;
-    $("joinbox").classList.add("small");
+    $("side").classList.add("small"); $("beginAnyway").classList.add("hidden");
     hello();
   }
   // session length slider, 15 s .. 5 min; the session runs whole breaths (IN_S + OUT_S each), so it rounds to those
   const fmtS = (s) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`);
   const lenEl = $("lenSlider");
   lenEl.min = C.SESSION_MIN_S; lenEl.max = C.SESSION_MAX_S;
-  lenEl.value = +q.get("secs") || +localStorage.getItem("bt.sessionS") || C.SESSION_S;
+  lenEl.value = +q.get("secs") || +localStorage.getItem("bt.sessionLen") || C.SESSION_S;
   function setLen() {
     const secs = +lenEl.value;
     CYCLES = Math.max(1, Math.round(secs / CYC));
     $("lenVal").textContent = `${fmtS(secs)} · ${CYCLES} breath${CYCLES > 1 ? "s" : ""}`;
-    localStorage.setItem("bt.sessionS", secs);
+    localStorage.setItem("bt.sessionLen", secs);
     if (sess.state !== "running") $("begin").textContent = `Begin (${fmtS(CYCLES * CYC)})`;
   }
   lenEl.oninput = () => { setLen(); hello(); };
-  function stop() { sess.state = "idle"; lenEl.disabled = false; setLen(); $("joinbox").classList.remove("small"); hello(); }
+  function stop() { sess.state = "idle"; lenEl.disabled = false; setLen(); $("side").classList.remove("small"); hello(); }
   stop();
 
   // Player sync for one cycle = correlation between their breath curve and the guide curve over the cycle, letting them
@@ -237,6 +239,18 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   $("again").onclick = () => { $("end").classList.add("hidden"); stop(); };
   $("begin").onclick = () => (sess.state === "running" ? stop() : begin());
+  $("beginAnyway").onclick = () => { if (sess.state !== "running") begin(); };
+  // Begin waits until everyone here has finished training; "Begin anyway" is there for a phone that never gets there
+  function gateBegin() {
+    const idle = sess.state !== "running";
+    const here = [...players.values()].filter((p) => !p.silent), ready = here.filter((p) => stageOf(p)[2] === "ready").length;
+    const allReady = here.length > 0 && ready === here.length;
+    $("begin").disabled = idle && !allReady;
+    $("begin").title = !idle || allReady ? "" : here.length ? `${here.length - ready} still training` : "Nobody has joined yet";
+    $("beginAnyway").classList.toggle("hidden", !idle || allReady || ready === 0);
+    $("beginAnyway").textContent = `Begin anyway (${ready}/${here.length} ready)`;
+  }
+  setInterval(gateBegin, 200);
 
   function tick() {
     if (sess.state !== "running") return;
@@ -361,7 +375,7 @@
       // status: setting up / posture
       const po = m2.po;
       let st = !ready ? stageOf(p) : po && !po[0] ? [`not upright (${po[2]}°)`, BAD]
-        : [sess.state === "idle" ? "training done ✓ · upright" : "upright ✓", OK];
+        : [(sess.state === "idle" ? "training done ✓ · upright" : "upright ✓") + (m2.wk ? " · weak signal" : ""), OK];
       if (p.warnings && ready) st = [st[0] + ` · ${p.warnings} posture warning${p.warnings > 1 ? "s" : ""}`, st[1]];
       g2.fillStyle = st[1]; g2.font = `600 15px ${F}`; g2.fillText(st[0], x, ty); ty += 20;
       // sync so far
@@ -389,7 +403,7 @@
     g2.textAlign = "left"; g2.textBaseline = "top"; g2.fillStyle = "#8b90a3"; g2.font = `600 18px ${F}`;
     if (sess.state === "idle" && list.length) {
       // for whoever runs the laptop: is everyone's training done, and if not, who is where
-      const here = list.filter((p) => !p.silent), by = { start: 0, posture: 0, training: 0, ready: 0 };
+      const here = list.filter((p) => !p.silent), by = { start: 0, sensor: 0, posture: 0, training: 0, ready: 0 };
       for (const p of here) by[stageOf(p)[2]]++;
       if (here.length && by.ready === here.length) {
         g2.fillStyle = OK; g2.font = `800 22px ${F}`;
@@ -397,7 +411,7 @@
       } else {
         g2.fillStyle = "#eef0f6"; g2.font = `700 20px ${F}`;
         g2.fillText(`${by.ready} of ${here.length} done with training · wait before pressing Begin`, 18, 14);
-        const wait = [[by.training, "in training"], [by.posture, "fixing posture"], [by.start, "haven't tapped Start"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+        const wait = [[by.training, "in training"], [by.posture, "fixing posture"], [by.sensor, "without motion readings"], [by.start, "haven't tapped Start"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
         g2.fillStyle = WARN; g2.font = `600 17px ${F}`; g2.fillText("Still waiting: " + wait.join(" · "), 18, 42);
       }
     } else {

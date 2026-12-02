@@ -100,7 +100,7 @@
         const by = this.by.push(this.angLp, dt);
         dy = [0, 1, 2].map((i) => this.angLp[i] - by[i]);
       }
-      return { grav: this.tg.push(t, dg), gyro: dy ? this.ty.push(t, dy) : 0, dg, snapped };
+      return { grav: this.tg.push(t, dg), gyro: dy ? this.ty.push(t, dy) : 0, dg, dy, snapped };
     }
   }
 
@@ -155,8 +155,9 @@
   }
   // Setup breath: samples [{ dg, g }] (tilt vector, guide fullness at that moment). The breathing axis is the main
   // direction of the tilt; its sign is chosen so that breathing in reads as rising; amp = half the swing (5th-95th pct).
+  // lenient: a later try, where any breath that moves the phone a little and roughly follows the cue is accepted.
   // -> { axis, amp, swing, corr, ok, why }
-  function calibrateBreath(samples, cfg) {
+  function calibrateBreath(samples, cfg, lenient) {
     const dgs = samples.map((s) => s.dg), gs = samples.map((s) => s.g);
     let axis = mainAxis(dgs, null);
     if (!axis) return { ok: false, why: "still", swing: 0, corr: 0 };
@@ -165,14 +166,21 @@
     if (corr < 0) { axis = axis.map((x) => -x); proj = proj.map((x) => -x); corr = -corr; }
     const so = proj.slice().sort((a, b) => a - b), pc = (p) => so[Math.min(so.length - 1, Math.floor(p * so.length))];
     const swing = pc(0.95) - pc(0.05);
-    const out = { axis, amp: Math.max(1e-3, swing / 2), swing, corr, ok: false, why: "" };
-    if (swing < cfg.CAL_MIN_SWING_DEG) out.why = "still";
-    else if (corr < cfg.CAL_MIN_CORR) out.why = "timing";
+    const out = { axis, amp: Math.max(cfg.CAL_AMP_FLOOR_DEG || 1e-3, swing / 2), swing, corr, ok: false, why: "" };
+    if (swing < (lenient ? cfg.CAL_LENIENT_SWING_DEG : cfg.CAL_MIN_SWING_DEG)) out.why = "still";
+    else if (corr < (lenient ? cfg.CAL_LENIENT_CORR : cfg.CAL_MIN_CORR)) out.why = "timing";
     else out.ok = true;
     return out;
   }
 
-  const api = { BreathMotion, LevelTrend, mainAxis, Posture, postureText, guideFull, pearson, calibrateBreath, ease };
+  // gravity as accelerationIncludingGravity would report it (m/s², device axes), from deviceorientation's beta/gamma.
+  // Used when a phone sends orientation but no usable devicemotion. Upright (beta 90) -> [0, 9.81, 0], flat -> [0, 0, 9.81].
+  function gravityFromOrientation(beta, gamma) {
+    const b = beta / DEG, g = gamma / DEG, G = 9.81;
+    return [-Math.cos(b) * Math.sin(g) * G, Math.sin(b) * G, Math.cos(b) * Math.cos(g) * G];
+  }
+
+  const api = { gravityFromOrientation, BreathMotion, LevelTrend, mainAxis, Posture, postureText, guideFull, pearson, calibrateBreath, ease };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Motion = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

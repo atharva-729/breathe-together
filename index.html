@@ -109,25 +109,28 @@
   .pill { font-size:12px; padding:4px 10px; border-radius:20px; border:1px solid var(--line); color:var(--dim); white-space:nowrap; }
   .pill.on { color:var(--ok); border-color:var(--ok); } .pill.bad { color:var(--warn); border-color:var(--warn); }
   .vol { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:13px; }
-  #stage { position:relative; flex:1; min-height:0; }
+  .vol input[type=range] { width:110px; }
+  header > div:first-child { flex:1 1 260px; min-width:0; }
+  #stage { position:relative; flex:1; min-height:0; display:flex; }
+  /* left column: QR code and how to hold the phone. A column of its own, so it never covers anyone's bubble */
+  #side { flex:none; width:250px; padding:12px; border-right:1px solid var(--line); overflow-y:auto; display:flex; flex-direction:column; gap:12px; }
+  #side.small { width:150px; padding:8px; }
+  #view { position:relative; flex:1; min-width:0; }
   canvas#viz { position:absolute; inset:0; width:100%; height:100%; display:block; }
-  /* join card: small, bottom-left corner of the people screen; smaller still during a session */
-  .joinbox { position:absolute; left:14px; bottom:14px; width:190px; background:rgba(21,23,30,.92); border:1px solid var(--line); border-radius:14px; padding:10px; z-index:2; }
-  .joinbox.small { width:118px; padding:7px; }
-  .joinbox.small #joinUrl, .joinbox.small .jl { display:none; }
+  .joinbox { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px; }
+  #side.small .joinbox { padding:7px; }
+  #side.small #joinUrl, #side.small .jl { display:none; }
   #qr svg { width:100%; height:auto; background:#fff; border-radius:8px; display:block; }
   .code { font-size:22px; font-weight:800; letter-spacing:3px; text-align:center; margin-top:4px; }
-  .joinbox.small .code { font-size:15px; letter-spacing:2px; }
+  #side.small .code { font-size:15px; letter-spacing:2px; }
   #joinUrl { font-size:10px; color:var(--dim); word-break:break-all; text-align:center; }
   .jl { font-size:12px; color:var(--dim); text-align:center; margin-bottom:6px; }
-  /* how to hold the phone: bottom-centre while nobody has started */
-  #howto { position:absolute; left:50%; transform:translateX(-50%); bottom:14px; width:min(760px, calc(100% - 440px)); background:rgba(21,23,30,.92);
-           border:1px solid var(--line); border-radius:14px; padding:12px 16px; z-index:2; font-size:15px; }
-  #howto { display:flex; gap:16px; align-items:center; width:min(1000px, calc(100% - 440px)); }
-  #howto img { width:190px; flex:none; display:block; }
-  /* once people have joined: just the picture, next to the QR card, so it doesn't cover anyone */
-  #howto.compact { left:216px; transform:none; width:auto; padding:8px; }
-  #howto.compact > div { display:none; } #howto.compact img { width:190px; }
+  /* how to hold the phone, under the QR code; the steps go once people have joined, the picture stays */
+  #howto { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px 12px; font-size:14px; }
+  #howto img { width:100%; max-width:220px; display:block; margin:0 auto 6px; }
+  #howto.compact > div { display:none; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  #beginAnyway { color:var(--warn); background:transparent; border:1px solid var(--warn); padding:9px 12px; font-size:13px; }
   #howto ol { margin:4px 0 0; padding-left:20px; } #howto li { margin:3px 0; } #howto b { color:var(--accent); }
   #end { position:absolute; inset:0; background:rgba(11,12,16,.9); display:flex; align-items:center; justify-content:center; z-index:3; }
   #end .box { text-align:center; max-width:620px; width:90%; }
@@ -143,7 +146,8 @@
   <div><h1>Breathe Together</h1><div class="sub">Everyone breathes together, phone resting on the belly. No microphone, no camera: only a few numbers leave each phone (relay: <span id="brokerName">&ndash;</span>).</div></div>
   <div class="hdr-r">
     <button id="begin">Begin</button>
-    <label class="vol">Session <input type="range" id="lenSlider" min="15" max="300" step="5" value="30"> <b id="lenVal" style="color:var(--ink);min-width:110px">30 s</b></label>
+    <button id="beginAnyway" class="hidden" title="Start now; whoever is still training joins in when they're done">Begin anyway</button>
+    <label class="vol">Session <input type="range" id="lenSlider" min="15" max="300" step="5" value="120"> <b id="lenVal" style="color:var(--ink);min-width:110px">2 min</b></label>
     <button id="soundBtn" class="ghost">Start sound</button>
     <label class="vol">Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
     <nav class="modes"><a class="cur" href="./">Session</a><a href="./?m=probe">Motion probe</a></nav>
@@ -151,7 +155,7 @@
   </div>
 </header>
 <div id="stage">
-  <canvas id="viz"></canvas>
+  <aside id="side">
   <div class="joinbox" id="joinbox">
     <div class="jl">Scan to join</div>
     <div id="qr"></div>
@@ -163,14 +167,16 @@
     <div>
     <h2 style="margin:0">How to join (about 30 seconds)</h2>
     <ol>
-      <li>Scan the code with your phone, tap <b>Start</b>, allow motion access. Volume up (iPhone: silent mode off).</li>
-      <li>Sit upright. Hold the phone <b>flat against your upper belly</b>, just below the ribs, screen facing out, palm lightly on it.</li>
+      <li>Scan the code, type your name, tap <b>Start</b>, allow motion access. Volume up (iPhone: silent mode off).</li>
+      <li>Sit upright. Hold the phone <b>flat against your upper belly</b> (not the chest), just below the ribs, screen facing out, palm lightly on it.</li>
       <li>Don't look at the phone: <b>it talks you through it</b>. It fixes your posture, then a training breath ("breathe in&hellip; breathe out&hellip;").</li>
       <li>When it says "Training done", you appear here as <b>ready</b>. Then press <b>Begin</b>.</li>
     </ol>
     <div class="sub" id="beginHint" style="display:none"></div>
     </div>
   </div>
+  </aside>
+  <div id="view"><canvas id="viz"></canvas></div>
   <div id="end" class="hidden">
     <div class="box">
       <h2>Group sync</h2>
@@ -227,14 +233,21 @@
   .posture button { padding:10px; font-size:13px; } .posture #clearUpright { flex:0 0 auto; width:auto; }
   @keyframes flash { 0%, 50% { background:#5a1420; } 100% { background:#2a1216; } } .posture.flash { animation:flash .8s 2; }
   #fill { background:var(--in); }
+  #nameCard.need { border-color:var(--warn); }
+  #noMotion { justify-content:flex-start; overflow-y:auto; z-index:6; }
+  #noMotion .prompt { font-size:26px; margin-top:10px; }
+  #noMotion ol { margin:6px 0 0; padding-left:20px; } #noMotion li { margin:4px 0; }
+  #noMotion .strong { border-color:var(--warn); color:var(--ink); }
+  #nmUrl { word-break:break-all; user-select:text; -webkit-user-select:text; }
 </style>
 <div class="link" id="link"><i></i><span id="linkTxt">&ndash;</span></div>
 <h1>Breathe Together</h1>
 <div class="sub">Breathe with everyone. Your phone rests on your belly and feels each breath from its tilt. No microphone, no camera: only a few numbers leave the phone.</div>
 <div id="intro">
-  <div class="card">
-    <div class="lbl">Your name on the big screen (optional)</div>
+  <div class="card" id="nameCard">
+    <div class="lbl">Your name on the big screen</div>
     <div class="row" style="margin-bottom:0"><input type="text" id="name" placeholder="e.g. Sam" maxlength="24" autocomplete="off"></div>
+    <div class="small hidden" id="nameNeed" style="color:var(--warn);margin-top:6px">Type your name so you can find yourself on the big screen. Or tap Start again to skip it.</div>
   </div>
   <div class="card">
     <img src="img/phone-placement.svg" alt="Where to hold the phone: sitting upright, phone flat on the upper belly just below the ribs, screen facing out, palm lightly on it" style="width:min(240px, 100%);display:block;margin:0 auto 10px">
@@ -278,6 +291,24 @@
   </div>
   <button id="recal">Redo setup (one breath in and out)</button>
   <div class="card small">Keep the screen on and this page open. <span id="info"></span></div>
+</div>
+<div id="noMotion" class="overlay hidden">
+  <div class="prompt" id="nmTitle">This phone isn't sending motion readings</div>
+  <div class="hint" id="nmWhy"></div>
+  <div id="nmSteps">
+    <div class="card" id="nmIOS"><div class="lbl">iPhone</div><ol>
+      <li>Close this tab (or swipe Safari away), then scan the code again.</li>
+      <li>Tap Start. When it asks about <b>Motion &amp; Orientation</b>, tap <b>Allow</b>.</li>
+      <li>It doesn't ask? Settings &rarr; Safari &rarr; Advanced &rarr; Website Data: delete this site, then scan again.</li>
+    </ol></div>
+    <div class="card" id="nmAndroid"><div class="lbl">Android</div><ol>
+      <li>Tap the icon at the left of the web address &rarr; <b>Permissions</b> (or Site settings) &rarr; <b>Motion sensors</b> &rarr; <b>Allow</b>.</li>
+      <li>Then tap <b>Try again</b> below.</li>
+    </ol></div>
+    <div class="card small" id="nmInApp">Opened inside another app (Teams, WhatsApp, a QR-scanner app)? Those often block the sensor. Copy the link and open it in <b>Chrome</b> or <b>Safari</b>.
+      <div id="nmUrl" style="margin-top:6px"></div></div>
+    <div class="row"><button id="nmCopy">Copy the link</button><button id="nmReload" class="primary">Try again</button></div>
+  </div>
 </div>
 <div id="overlay" class="overlay hidden">
   <div class="small" style="text-align:center">Setup: one guided breath</div>
