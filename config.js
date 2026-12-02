@@ -36,6 +36,13 @@
     VOICE_VOTE_M: 3,
     VOICE_HOLD_MS: 400,       // stay "voice" this long after the last voice-like vote (speech has gaps)
 
+    // ---- motion: breathing signal from the phone against the belly (motion.js) ------------------------------
+    MOTION_LP_S: 0.3,         // smooth sensor jitter and hand tremor
+    MOTION_LEVEL_S: 4,        // baseline (level + trend) that removes slow creep but keeps 6-15 s breaths ...
+    MOTION_TREND_S: 8,        // ... measured on a real take: midline wander ~2 deg vs 9-24 deg with a 20 s average
+    MOTION_SNAP_DEG: 20,      // phone moved further than this from its settled direction: restart the baseline
+    MOTION_AXIS_WIN_S: 20,    // breathing direction = main direction of the wobble over this long
+
     // ---- posture (phone flat against the belly, sitting upright) ------------------------------------------
     POSTURE_SMOOTH_S: 1,      // gravity smoothing for posture, so the breathing wobble (1-3 deg) doesn't matter
     POSTURE_MAX_TILT_DEG: 15, // further than this from upright counts as "not sitting upright" ...

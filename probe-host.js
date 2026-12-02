@@ -141,7 +141,7 @@
       format: { sample: "[phoneMs, accX, accY, accZ (m/s², incl. gravity), rotAlpha, rotBeta, rotGamma (deg/s)]",
                 batch: "[laptopArrivalMs, roundTripMs, samples[], posture [tiltDeg, backDeg (+ = leaning back), sideDeg, upright 1/0, warned 1/0]]",
                 posture: { maxTiltDeg: C.POSTURE_MAX_TILT_DEG, warnAfterS: C.POSTURE_WARN_S }, phases: "[laptopMs, 'in'|'out'|'idle']" },
-      motionDefaults: { lpS: 0.3, baseS: 20, axisWinS: 20 }, savedAt: new Date().toISOString(), takes,
+      motion: { lpS: C.MOTION_LP_S, levelS: C.MOTION_LEVEL_S, trendS: C.MOTION_TREND_S, snapDeg: C.MOTION_SNAP_DEG, axisWinS: C.MOTION_AXIS_WIN_S }, savedAt: new Date().toISOString(), takes,
     };
     const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
     const a = document.createElement("a");

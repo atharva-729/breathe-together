@@ -70,3 +70,16 @@ The mic version could not catch quiet breathers and cannot hear breathing in at 
 - "Upright" is the phone standing vertical by default. "I'm sitting upright now: use this" saves the person's own upright, since a rounder belly tilts the phone. It's saved on that phone.
 - More than 15° from upright counts as off. It pings after 5 s off (chime, vibration on Android, red flash) and again every 15 s while still off. All tunable in `config.js` (`POSTURE_*`).
 - The laptop shows each phone's posture and counts warnings. Recorded takes include posture per batch.
+
+## Drift fix (from a real upright take, iPhone, 88 s)
+
+- What the data showed:
+  - Breathing is clear: the phone tips ~6–10° per breath, about every 6 s.
+  - The middle of those swings crept ~5° up/down and ~4° sideways over a minute. The gyroscope, integrated on its own, shows the same creep, so the phone really moved (hand or body settling). It's not sensor drift.
+- Why the trace drifted:
+  - The 20 s average used as a baseline lags behind a steady creep.
+  - It also took about a minute to recover from placing the phone (a 70° move).
+- Fix (`motion.js`, values in `config.js` `MOTION_*`):
+  - A level + trend baseline (4 s / 8 s), which follows a steady creep without lag.
+  - A restart whenever the phone moves more than 20° from where it settled.
+- Measured on that take, from 45 s on: midline wander went from 9.4° to 1.7°, with an ~8.5° breath swing. A 6, 10 or 15 s breath keeps 98–100% of its size.
