@@ -123,6 +123,11 @@
   /* how to hold the phone: bottom-centre while nobody has started */
   #howto { position:absolute; left:50%; transform:translateX(-50%); bottom:14px; width:min(760px, calc(100% - 440px)); background:rgba(21,23,30,.92);
            border:1px solid var(--line); border-radius:14px; padding:12px 16px; z-index:2; font-size:15px; }
+  #howto { display:flex; gap:16px; align-items:center; width:min(1000px, calc(100% - 440px)); }
+  #howto img { width:min(360px, 40%); flex:none; display:block; }
+  /* once people have joined: just the picture, next to the QR card, so it doesn't cover anyone */
+  #howto.compact { left:216px; transform:none; width:auto; padding:8px; }
+  #howto.compact > div { display:none; } #howto.compact img { width:260px; }
   #howto ol { margin:4px 0 0; padding-left:20px; } #howto li { margin:3px 0; } #howto b { color:var(--accent); }
   #end { position:absolute; inset:0; background:rgba(11,12,16,.9); display:flex; align-items:center; justify-content:center; z-index:3; }
   #end .box { text-align:center; max-width:620px; width:90%; }
@@ -137,7 +142,8 @@
 <header>
   <div><h1>Breathe Together</h1><div class="sub">Everyone breathes together, phone resting on the belly. No microphone, no camera: only a few numbers leave each phone (relay: <span id="brokerName">&ndash;</span>).</div></div>
   <div class="hdr-r">
-    <button id="begin">Begin (2 min)</button>
+    <button id="begin">Begin</button>
+    <label class="vol">Session <input type="range" id="lenSlider" min="15" max="300" step="5" value="30"> <b id="lenVal" style="color:var(--ink);min-width:110px">30 s</b></label>
     <button id="soundBtn" class="ghost">Start sound</button>
     <label class="vol">Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
     <nav class="modes"><a class="cur" href="./">Session</a><a href="./?m=probe">Motion probe</a></nav>
@@ -153,6 +159,8 @@
     <div id="joinUrl"></div>
   </div>
   <div id="howto">
+    <img src="img/phone-placement.svg" alt="Where to hold the phone: sitting upright, phone flat on the upper belly just below the ribs, top edge up, screen facing out, palm lightly on it">
+    <div>
     <h2 style="margin:0">How to join (about 30 seconds)</h2>
     <ol>
       <li>Scan the code with your phone, tap <b>Start</b>, allow motion access. Volume up (iPhone: silent mode off).</li>
@@ -161,6 +169,7 @@
       <li>When it says "Training done", you appear here as <b>ready</b>. Then press <b>Begin</b>.</li>
     </ol>
     <div class="sub" id="beginHint" style="display:none"></div>
+    </div>
   </div>
   <div id="end" class="hidden">
     <div class="box">
@@ -228,7 +237,9 @@
     <div class="row" style="margin-bottom:0"><input type="text" id="name" placeholder="e.g. Sam" maxlength="24" autocomplete="off"></div>
   </div>
   <div class="card">
-    <p style="margin-top:0">Tap Start and allow motion access. After that the phone <b>talks you through everything</b>, so you can keep it on your belly without looking at it.</p>
+    <img src="img/phone-placement.svg" alt="Where to hold the phone: sitting upright, phone flat on the upper belly just below the ribs, top edge up, screen facing out, palm lightly on it" style="width:100%;display:block;margin-bottom:10px">
+    <p style="margin-top:0">Hold it like this: sitting upright, phone <b>flat on your upper belly just below the ribs</b>, top edge up, screen facing out, palm lightly on it.</p>
+    <p>Tap Start and allow motion access. After that the phone <b>talks you through everything</b>, so you can keep it on your belly without looking at it.</p>
     <p class="small">Turn the volume up. iPhone: silent mode off.</p>
     <button id="start" class="primary">Start</button>
   </div>

@@ -10,12 +10,12 @@ One page for everything: **https://atharva-729.github.io/breathe-together/**
 2. **Each person** scans the QR code with their phone's camera. The same page opens in phone mode.
    - Optionally type a name, tap **Start**, and allow motion access. Volume up (iPhone: silent mode off).
    - From here on **the phone talks you through everything**, since it sits on your belly where you can't see it.
-   - **Sit upright** and hold the phone **flat against your upper belly** with your palm: screen facing out, top edge just below the ribs.
+   - **Sit upright** and hold the phone **flat against your upper belly** with your palm: screen facing out, top edge just below the ribs. A picture showing exactly where (side and front view) is on the phone's start screen and on the laptop.
    - It tells you how to fix your posture ("You're leaning back. Sit up straight.") until you're upright, then says "You're upright now. Let's do the training breath."
    - **Training breath (10 s):** it says "Breathe in…" (4 s) and "Breathe out…" (6 s). The phone learns which way and how far your breath tips it. If it couldn't feel the breath, it says so and tries again on its own.
    - If posture reads wrong for someone (phones sit tilted on some bellies), they can tap **I'm sitting upright now: use this**.
    - The person appears on the laptop screen as a bubble, with their name, ready/posture status and a live trace of their belly moving.
-3. **Laptop:** press **Begin**. That starts a 2-minute guided session of 12 cycles: **breathe in 4 s, breathe out 6 s**. Every phone says "Breathe in" / "Breathe out" at each change; the cue and countdown also show on the laptop.
+3. **Laptop:** set the **Session** slider (15 s to 5 min, 30 s by default) and press **Begin**. The session is a run of breaths: **breathe in 4 s, breathe out 6 s**, so the length rounds to whole 10 s breaths (the slider shows how many). Every phone says "Breathe in" / "Breathe out" at each change; the cue and countdown also show on the laptop.
 4. **During the session:**
    - The central shape fills as the group breathes in and empties as it breathes out. A dashed ring shows where it should be.
    - Each person has a bubble around the shape. Its size is how full their lungs are, and it gets a thick ring when they're breathing with the guide.
@@ -53,6 +53,7 @@ The **Motion probe** tab on the laptop page is the testing tool. It shows each p
 | `probe-host.js`, `probe-phone.js`, `plot.js` | Motion probe: live traces, recording, download |
 | `config.js` | All tunable values |
 | `relay.js`, `phonelink.js` | Tiny MQTT-over-WebSocket client and room helpers |
+| `img/phone-placement.svg` | Picture of where to hold the phone (side and front view) |
 | `vendor/qrcode.js` | qrcode-generator 1.4.4 (MIT) |
 | `serve.py` | Optional: serve over HTTPS on a local network |
 | `tools/e2e.py` | Headless Chrome test through the real relay: a simulated phone (synthetic motion) plus fake phones run a short session |

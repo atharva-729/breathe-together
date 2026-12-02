@@ -5,7 +5,9 @@
     // ---- rhythm --------------------------------------------------------------------------------------------
     IN_S: 4,                  // breathe in
     OUT_S: 6,                 // breathe out
-    SESSION_S: 120,           // whole guided session; cycles = floor(SESSION_S / (IN_S + OUT_S))
+    SESSION_S: 30,            // default session length; the laptop has a slider (SESSION_MIN_S..SESSION_MAX_S)
+    SESSION_MIN_S: 15,
+    SESSION_MAX_S: 300,       // cycles = round(length / (IN_S + OUT_S)), at least 1
 
     // ---- motion: breathing signal from the phone resting on the belly (motion.js) --------------------------
     MOTION_LP_S: 0.3,         // smooth sensor jitter and hand tremor

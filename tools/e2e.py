@@ -127,6 +127,7 @@ def main():
         if cal == "FAILED": print(phone.js("document.getElementById('ovHint').textContent")); return
         open_page(dbg, f"{web}/tools/fake-phones.html?r={room}&b=0&modes=follow,random", 600, 300)
         wait(host, "window.__host.players.size >= 3", 30)
+        time.sleep(2); host.shot(os.path.join(OUT, "host-lobby.png"))
         host.js("document.getElementById('begin').click()")
         print("session started (30 s)")
         time.sleep(12); host.shot(os.path.join(OUT, "host-session.png")); phone.shot(os.path.join(OUT, "phone-session.png"))

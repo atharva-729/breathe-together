@@ -8,7 +8,8 @@
   const R = window.Relay, C = window.CONFIG;
   const COLORS = ["#5aa8ff", "#ff8a5a", "#3dd6a3", "#c792ff", "#ffc23d", "#ff6b9a", "#6be0ff", "#b8e05a"];
   const q = new URLSearchParams(location.search);
-  const CYC = C.IN_S + C.OUT_S, CYCLES = Math.floor((+q.get("secs") || C.SESSION_S) / CYC);   // ?secs= only for quick tests
+  const CYC = C.IN_S + C.OUT_S;
+  let CYCLES = 1;   // set from the session-length slider (?secs= presets it, for tests)
   const ST = ["joined", "setting up", "ready", "no motion readings"];
   const M = window.Motion;
   const TRACE_MS = 15000;   // breath trace shown next to each person
@@ -138,11 +139,24 @@
     for (const p of players.values()) { p.samples = []; p.cycles = []; p.first = active(p) ? t0 : null; p.warnings = 0; }
     sess.state = "running"; sess.t0 = t0; sess.scored = 0; sess.lastPh = null;
     $("end").classList.add("hidden");
-    $("begin").textContent = "Stop";
+    $("begin").textContent = "Stop"; lenEl.disabled = true;
     $("joinbox").classList.add("small");
     hello();
   }
-  function stop() { sess.state = "idle"; $("begin").textContent = `Begin (${Math.round(CYCLES * CYC / 60 * 10) / 10} min)`; $("joinbox").classList.remove("small"); hello(); }
+  // session length slider, 15 s .. 5 min; the session runs whole breaths (IN_S + OUT_S each), so it rounds to those
+  const fmtS = (s) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`);
+  const lenEl = $("lenSlider");
+  lenEl.min = C.SESSION_MIN_S; lenEl.max = C.SESSION_MAX_S;
+  lenEl.value = +q.get("secs") || +localStorage.getItem("bt.sessionS") || C.SESSION_S;
+  function setLen() {
+    const secs = +lenEl.value;
+    CYCLES = Math.max(1, Math.round(secs / CYC));
+    $("lenVal").textContent = `${fmtS(secs)} · ${CYCLES} breath${CYCLES > 1 ? "s" : ""}`;
+    localStorage.setItem("bt.sessionS", secs);
+    if (sess.state !== "running") $("begin").textContent = `Begin (${fmtS(CYCLES * CYC)})`;
+  }
+  lenEl.oninput = () => { setLen(); hello(); };
+  function stop() { sess.state = "idle"; lenEl.disabled = false; setLen(); $("joinbox").classList.remove("small"); hello(); }
   stop();
 
   // Player sync for one cycle = correlation between their breath curve and the guide curve over the cycle, letting them
@@ -193,7 +207,7 @@
     $("endRows").innerHTML = rows.map(({ p, s }) => `<tr><td><span style="color:${p.color}">●</span> ${esc(nameOf(p))}</td><td>${s.done} of ${CYCLES}</td><td>${s.sync}</td></tr>`).join("")
       || `<tr><td colspan="3" style="text-align:center;color:var(--dim)">No phone took part.</td></tr>`;
     $("end").classList.remove("hidden");
-    $("begin").textContent = "Begin again";
+    lenEl.disabled = false; setLen();
     if (client) for (const { p, s } of rows) client.publish(T.to(p.id), { t: "result", sync: s.sync, done: s.done, of: CYCLES, group: g });
     hello();
   }
@@ -361,6 +375,7 @@
       g2.fillStyle = "#3dd6a3"; g2.font = `800 48px ${F}`; g2.fillText(gs == null ? "–" : gs, W - 18, 38);
     }
     $("howto").classList.toggle("hidden", sess.state !== "idle");
+    $("howto").classList.toggle("compact", list.length > 0);
     requestAnimationFrame(draw);
   }
   const easeInOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
