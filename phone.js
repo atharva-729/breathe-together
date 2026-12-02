@@ -112,13 +112,13 @@
     started = true; startedAt = performance.now(); postureSince = startedAt;
     $("intro").classList.add("hidden"); $("postureBox").classList.remove("hidden"); $("postureStep").classList.remove("hidden");
     flow = "posture"; lastPostureSay = performance.now() + 3000;   // let the intro finish before posture advice
-    say("Sit upright, and hold the phone flat against your upper belly, screen facing out. I'll tell you when you're ready.");
+    say("Sit upright. With your right hand, hold the phone flat on your upper belly, screen facing your belly. I'll tell you when you're ready.");
   });
 
   // ---------- no motion readings: say so out loud and show how to fix it, full screen ----------
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const inApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|Teams|LinkedIn|Snapchat|; wv\)/i.test(navigator.userAgent);
-  if (!isIOS) { $("allowIOS").classList.add("hidden"); $("allowAndroid").classList.remove("hidden"); }
+  if (!isIOS) $("allowIOS").classList.add("hidden");
   let helpShown = false;
   function noMotionHelp(show) {
     if (!show) { if (helpShown) { helpShown = false; $("noMotion").classList.add("hidden"); } return; }

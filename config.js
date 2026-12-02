@@ -27,6 +27,7 @@
     BREATH_CLAMP: 1.5,        // breath value sent = tilt / (half the setup breath's swing), clamped to +-this
 
     // ---- posture (phone flat against the belly, sitting upright) ------------------------------------------
+    POSTURE_SCREEN_IN: true,  // phone held screen towards the belly (the natural grip): flips "leaning back" vs "forward"
     POSTURE_SMOOTH_S: 1,      // gravity smoothing for posture, so the breathing wobble (1-3 deg) doesn't matter
     POSTURE_MAX_TILT_DEG: 15, // further than this from upright counts as "not sitting upright" ...
     POSTURE_HYST_DEG: 3,      // ... and it's upright again only below POSTURE_MAX_TILT_DEG - this

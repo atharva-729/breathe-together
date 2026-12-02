@@ -107,7 +107,8 @@
   // ---------- Posture ----------
   // Phone flat against the belly, top edge up, sitting upright -> gravity lies (almost) along the phone's long axis.
   // Upright = that, or a saved "this is my upright" gravity direction (bellies tilt phones). Angles in degrees:
-  //   tilt  total angle away from upright;  back  + leaning back (screen tips to the ceiling), - hunched forward;
+  //   tilt  total angle away from upright;  back  + leaning back, - hunched forward (the phone's back tips up or down;
+  //         which sign that is depends on whether the screen faces the belly, POSTURE_SCREEN_IN);
   //   side  rolled to one side.  The sign of y is used so iPhone's flipped axes give the same answer.
   class Posture {
     constructor(cfg, ref) { this.c = cfg; this.g = null; this.t = null; this.ref = ref || null; this.ok = true; this.badSince = null; this.lastPing = -1e12; }
@@ -121,7 +122,7 @@
       const sy = g[1] >= 0 ? 1 : -1;
       const r = this.ref || [0, sy, 0];
       const tilt = Math.acos(Math.max(-1, Math.min(1, g[0] * r[0] + g[1] * r[1] + g[2] * r[2]))) * DEG;
-      const back = (Math.asin(g[2]) - Math.asin(r[2])) * DEG * sy, side = (Math.asin(g[0]) - Math.asin(r[0])) * DEG;
+      const back = (Math.asin(g[2]) - Math.asin(r[2])) * DEG * sy * (c.POSTURE_SCREEN_IN ? -1 : 1), side = (Math.asin(g[0]) - Math.asin(r[0])) * DEG;
       this.ok = this.ok ? tilt <= c.POSTURE_MAX_TILT_DEG : tilt < c.POSTURE_MAX_TILT_DEG - c.POSTURE_HYST_DEG;
       if (this.ok) this.badSince = null; else if (this.badSince === null) this.badSince = t;
       const badS = this.badSince === null ? 0 : (t - this.badSince) / 1000;

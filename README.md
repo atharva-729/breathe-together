@@ -10,7 +10,7 @@ One page for everything: **https://atharva-729.github.io/breathe-together/**
 2. **Each person** scans the QR code with their phone's camera. The same page opens in phone mode.
    - Optionally type a name, tap **Start**, and allow motion access. Volume up (iPhone: silent mode off).
    - From here on **the phone talks you through everything**, since it sits on your belly where you can't see it.
-   - **Sit upright** and hold the phone **flat against your upper belly** with your palm: screen facing out, top edge just below the ribs. A picture showing exactly where is on the phone's start screen and on the laptop.
+   - **Sit upright** and hold the phone with your **right hand, flat on your upper belly**: screen facing your belly, top edge just below the ribs. A picture showing exactly how is on the phone's start screen and on the laptop.
    - It tells you how to fix your posture ("You're leaning back. Sit up straight.") until you're upright, then says "You're upright now. Let's do the training breath."
    - **Training breath (10 s):** it says "Breathe in…" (4 s) and "Breathe out…" (6 s). The phone learns which way and how far your breath tips it. If it couldn't feel the breath, it says so and tries again on its own.
    - If posture reads wrong for someone (phones sit tilted on some bellies), they can tap **I'm sitting upright now: use this**.
@@ -54,7 +54,7 @@ The **Motion probe** tab on the laptop page is the testing tool. It shows each p
 | `probe-host.js`, `probe-phone.js`, `plot.js` | Motion probe: live traces, recording, download |
 | `config.js` | All tunable values |
 | `relay.js`, `phonelink.js` | Tiny MQTT-over-WebSocket client and room helpers |
-| `img/how-to-hold.svg` | Animated picture of where to hold the phone (side view, breathing at the app's rhythm) |
+| `img/hold.svg` | Picture of how to hold the phone: front view (right hand, below the ribs, screen facing the belly) and an animated side view |
 | `vendor/qrcode.js` | qrcode-generator 1.4.4 (MIT) |
 | `serve.py` | Optional: serve over HTTPS on a local network |
 | `tools/e2e.py` | Headless Chrome test through the real relay: a simulated phone (synthetic motion) plus fake phones run a short session |

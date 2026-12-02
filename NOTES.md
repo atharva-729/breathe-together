@@ -155,3 +155,18 @@ The mic version could not catch quiet breathers and cannot hear breathing in at 
   - a "How does my phone feel my breathing?" section.
 - Laptop: a "How it works" panel with three parts: the animation plus why the phone has to sit like that; how the breathing is measured; steps for the presenter. It's open while nobody has joined and closes by itself when the first person joins. The "How it works" button opens it again.
 - Tests are silent: `?mute` on the host and `&mute` on phones turn off all sound (speech, chime, drone), and the test browser also runs with `--mute-audio`.
+
+## One-screen start page, screen facing the belly
+
+- People hold a phone with the screen towards them. Pressed on the belly, that means the **screen faces the belly**, with the right palm on its back. Every instruction, the speech and the pictures now say this.
+- With the screen turned in, the phone's z axis points the other way. So "leaning back" would have read as "hunched forward". `POSTURE_SCREEN_IN` flips that sign.
+- `img/hold.svg` replaces `img/how-to-hold.svg`:
+  - front view: right hand on the back of the phone, top edge just below the ribs, a pulsing highlight, "RIGHT HAND";
+  - small animated side view: flat on the belly, tipping with the breath.
+- The phone's start screen fits on one screen with no scrolling (checked at 390×664 and 375×548), with as few words as possible:
+  - name;
+  - the picture (it takes whatever height is left);
+  - three numbered lines (right hand, flat on your belly / just below the ribs, top edge up / screen facing your belly);
+  - "iPhone: tap Allow" (iPhones only);
+  - Start.
+- The explanations stay on the laptop's "How it works" panel, for the presenter.
