@@ -83,3 +83,15 @@ The mic version could not catch quiet breathers and cannot hear breathing in at 
   - A level + trend baseline (4 s / 8 s), which follows a steady creep without lag.
   - A restart whenever the phone moves more than 20° from where it settled.
 - Measured on that take, from 45 s on: midline wander went from 9.4° to 1.7°, with an ~8.5° breath swing. A 6, 10 or 15 s breath keeps 98–100% of its size.
+
+## Final version: motion session (replaces the mic session)
+
+- Why: the mic missed quiet breathers and can't hear breathing in at all. The probe showed the belly tilt is clear (~6–10° per breath on an iPhone, sitting upright), so the session now uses motion only. The mic code is removed.
+- Phone flow: Start → posture check (must be upright) → setup, one guided breath. The setup fixes the breathing direction (main direction of the tilt, signed so that breathing in reads as rising) and its size → the phone sends `b` (lungs, scaled to that person's setup breath) + posture, 12 times a second.
+- Scoring: per cycle, the correlation of `b` with the guide curve. The best lag within 0.8 s wins, clamped to 0..1. Below 0.3 movement scores 0. A cycle counts as in sync at ≥ 0.7.
+- Harmony: when ≥ 70% of players (and at least 2) are breathing with the guide, i.e. rising during "in" and falling during "out" over the last 0.8 s.
+- Headless test (`python tools/e2e.py`, 30 s / 3 cycles, real relay):
+  - simulated phone fed synthetic motion (3° breath, 2° creep, jitter): setup swing 5.7°, followed the cue 94%; sync per cycle 95 / 100 / 100;
+  - fake follower: 99 / 99 / 97;
+  - fake random breather (own 5–9 s rhythm): 51 / 0 / 59. Chance matches stay below the 0.7 "in sync" line in most cycles.
+- Still to check on real phones: setup success rate across people, and posture readings on different bodies.

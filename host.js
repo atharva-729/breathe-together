@@ -1,16 +1,18 @@
-// The host screen: makes a room, shows its QR code, lists phones, runs the guided session, scores it,
-// and turns the group's breathing into one visual and one sound.
+// The laptop screen: makes a room, shows its QR code, lists phones, runs the guided session, scores it,
+// and turns the group's breathing into one visual and one sound. Each phone rests on its owner's belly and sends
+// b = how full the lungs are (-1 empty .. +1 full, scaled by that person's setup breath) and posture.
 // Room, QR and relay code adapted from desk-band (docs/play/stage.js). All tunables are in config.js.
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const R = window.Relay, C = window.CONFIG;
   const COLORS = ["#5aa8ff", "#ff8a5a", "#3dd6a3", "#c792ff", "#ffc23d", "#ff6b9a", "#6be0ff", "#b8e05a"];
-  const CYC = C.IN_S + C.OUT_S, CYCLES = Math.floor(C.SESSION_S / CYC);
-  const ST = ["joined", "setting up", "ready", "mic off"];
+  const q = new URLSearchParams(location.search);
+  const CYC = C.IN_S + C.OUT_S, CYCLES = Math.floor((+q.get("secs") || C.SESSION_S) / CYC);   // ?secs= only for quick tests
+  const ST = ["joined", "setting up", "ready", "no motion readings"];
+  const M = window.Motion;
 
   // ---------- room (from desk-band) ----------
-  const q = new URLSearchParams(location.search);
   let room = R.cleanRoom(location.hash.slice(1));
   if (!room) { room = R.newRoom(); history.replaceState(null, "", "#" + room); }   // reload keeps the same room
   const T = R.topics(room);
@@ -19,7 +21,7 @@
 
   function showJoin() {
     const u = new URL("./", location.href);   // the one page; ?r= makes it the phone view
-    u.hash = ""; u.search = `?r=${room}&b=${brokerIx}&m=session`;
+    u.hash = ""; u.search = `?r=${room}&b=${brokerIx}`;
     $("code").textContent = room;
     $("joinUrl").textContent = u.href;
     try {
@@ -63,11 +65,11 @@
     let p = players.get(id);
     if (p) return p;
     joined++;
-    p = { id, num: joined, color: COLORS[(joined - 1) % COLORS.length], seen: 0, last: null, lv: 0, out: false, silent: false,
-          samples: [], cycles: [], first: null };
+    p = { id, num: joined, color: COLORS[(joined - 1) % COLORS.length], seen: 0, last: null, b: 0, full: 0.5, with: false, silent: false,
+          hist: [], samples: [], cycles: [], first: null, warnings: 0, wasWarn: false };
     p.el = document.createElement("div"); p.el.className = "pc"; p.el.style.setProperty("--c", p.color);
     p.el.innerHTML = `<div class="pc-h"><b class="nm"></b><span class="st"></span><span class="lag"></span></div>` +
-      `<div class="meter"><i></i><div class="thr" style="left:${C.OUT_THRESHOLD * 100}%"></div></div><div class="score"></div>`;
+      `<div class="meter"><i></i></div><div class="score"><span class="po"></span> <span class="sc"></span></div>`;
     p.q = (sel) => p.el.querySelector(sel);
     $("players").appendChild(p.el);
     players.set(id, p);
@@ -86,14 +88,21 @@
     let m; try { m = JSON.parse(s); } catch { return; }
     if (m.t === "ping") { if (client) client.publish(T.to(id), { t: "pong", ts: m.ts }); return; }
     if (m.t === "bye") { const p = players.get(id); if (p && sess.state === "idle") removePlayer(p); else if (p) p.seen = 0; return; }
-    if (m.t !== "s" || m.i !== "breath") return;
+    if (m.t !== "s" || m.i !== "motion") return;
     const p = getPlayer(id), now = performance.now();
     p.last = m; p.seen = now; p.silent = false;
-    p.lv = +m.lv || 0; p.out = m.o === 1;
-    if (sess.state === "running") {
-      const t = now - (C.LAG_COMP && m.rt ? m.rt / 2 : 0);   // when it happened on the phone, roughly
+    const ready = m.st === 2;
+    p.b = ready ? +m.b || 0 : 0; p.full = 0.5 + 0.5 * Math.max(-1, Math.min(1, p.b));
+    if (m.po) { if (m.po[1] && !p.wasWarn) p.warnings++; p.wasWarn = !!m.po[1]; }
+    const t = now - (C.LAG_COMP && m.rt ? m.rt / 2 : 0);   // when it happened on the phone, roughly
+    // breathing with the guide right now: rising during "in", falling during "out"
+    p.hist.push([t, p.b]); while (p.hist.length && p.hist[0][0] < t - C.WITH_WINDOW_S * 1000 - 300) p.hist.shift();
+    const old = p.hist.find((h) => h[0] >= t - C.WITH_WINDOW_S * 1000), ph = phaseNow(t).ph;
+    const change = old ? p.b - old[1] : 0;
+    p.with = ready && ((ph === "in" && change > C.WITH_MIN_CHANGE) || (ph === "out" && change < -C.WITH_MIN_CHANGE));
+    if (sess.state === "running" && ready) {
       if (p.first === null) p.first = t;
-      p.samples.push([t, m.st === 2 && p.out ? 1 : 0]);
+      p.samples.push([t, p.b]);
     }
   }
   // fade anyone who stops sending; drop them after a while (only between sessions, so results stay)
@@ -101,7 +110,7 @@
     const now = performance.now();
     for (const p of players.values()) {
       p.silent = now - p.seen > C.SILENT_MS;
-      if (p.silent) { p.lv = 0; p.out = false; }
+      if (p.silent) { p.b = 0; p.full = 0.5; p.with = false; }
       p.el.classList.toggle("stale", p.silent);
       if (now - p.seen > C.GONE_MS && sess.state === "idle") removePlayer(p);
     }
@@ -122,8 +131,10 @@
   }
   function begin() {
     ensureAudio(); ctx.resume();
-    for (const p of players.values()) { p.samples = []; p.cycles = []; p.first = null; }
-    sess.state = "running"; sess.t0 = performance.now(); sess.scored = 0; sess.lastPh = null;
+    const t0 = performance.now();
+    // players already set up count from the start; anyone else from their first message (late joiners skip a cycle)
+    for (const p of players.values()) { p.samples = []; p.cycles = []; p.first = active(p) ? t0 : null; p.warnings = 0; }
+    sess.state = "running"; sess.t0 = t0; sess.scored = 0; sess.lastPh = null;
     $("end").classList.add("hidden");
     $("begin").textContent = "Stop";
     $("joinbox").classList.add("small");
@@ -132,19 +143,33 @@
   function stop() { sess.state = "idle"; $("begin").textContent = `Begin (${Math.round(CYCLES * CYC / 60 * 10) / 10} min)`; $("joinbox").classList.remove("small"); hello(); }
   stop();
 
-  // Player sync for one cycle = share of the breathe-out window spent breathing out, minus IN_PENALTY x the share of the
-  // breathe-in window spent breathing out, clamped to 0..1. The first GRACE_S of each window is skipped.
-  function share(samples, a, b) {
-    let n = 0, on = 0;
-    for (const [t, o] of samples) if (t >= a && t < b) { n++; on += o; }
-    return n ? on / n : 0;   // no messages in the window (phone dropped out) counts as not breathing out
+  // Player sync for one cycle = correlation between their breath curve and the guide curve over the cycle, letting them
+  // be up to SYNC_MAX_LAG_S late (the best lag wins), clamped to 0..1. Only timing counts, not depth; a cycle where
+  // their breath barely moved (range < SYNC_MIN_RANGE) or where the phone sent almost nothing scores 0.
+  const guideAt = (t) => { const e = (t - sess.t0) / 1000, w = e - Math.floor(e / CYC) * CYC;
+    return w < C.IN_S ? M.guideFull("in", w / C.IN_S) : M.guideFull("out", (w - C.IN_S) / C.OUT_S); };
+  function cycleSync(samples, a, b) {
+    const step = 100, need = ((b - a) / step) * 0.6;
+    let best = 0, range = 0;
+    for (let lag = 0; lag <= C.SYNC_MAX_LAG_S * 1000 + 1; lag += 100) {
+      const xs = [], gs = []; let j = 0;
+      for (let t = a; t < b; t += step) {
+        while (j + 1 < samples.length && samples[j + 1][0] <= t + lag) j++;
+        const s = samples[j];
+        if (!s || s[0] > t + lag || t + lag - s[0] > 400) continue;   // no recent sample (dropout)
+        xs.push(s[1]); gs.push(guideAt(t));
+      }
+      if (xs.length < need) continue;
+      const r = M.pearson(xs, gs);
+      if (r > best) { best = r; range = Math.max(...xs) - Math.min(...xs); }
+    }
+    return range < C.SYNC_MIN_RANGE ? 0 : Math.max(0, Math.min(1, best));
   }
   function scoreCycle(k) {
-    const inA = sess.t0 + k * CYC * 1000, inB = inA + C.IN_S * 1000, outB = inB + C.OUT_S * 1000, g = C.GRACE_S * 1000;
+    const a = sess.t0 + k * CYC * 1000, b = a + CYC * 1000;
     for (const p of players.values()) {
-      if (p.first === null || p.first > inA + g) continue;   // joined after this cycle started: not counted
-      const fin = share(p.samples, inA + g, inB), fout = share(p.samples, inB + g, outB);
-      p.cycles[k] = { sync: Math.max(0, Math.min(1, fout - C.IN_PENALTY * fin)), fin, fout };
+      if (p.first === null || p.first > a + 1000) continue;   // joined after this cycle started: not counted
+      p.cycles[k] = { sync: cycleSync(p.samples, a, b) };
     }
   }
   function groupScore() {
@@ -184,11 +209,12 @@
   setInterval(tick, 50);
 
   // ---------- group state (used by the visual and the sound) ----------
-  let groupLv = 0, harmony = false, grp = { act: [], mean: 0, outs: 0 };
+  // groupLv = the group's average lung fullness (0 empty .. 1 full); harmony when most breathe with the guide
+  let groupLv = 0.5, harmony = false, grp = { act: [], mean: 0.5, outs: 0 };
   function group() {
     const act = [...players.values()].filter(active);
-    const mean = act.length ? act.reduce((a, p) => a + p.lv, 0) / act.length : 0;
-    const outs = act.filter((p) => p.out).length;
+    const mean = act.length ? act.reduce((a, p) => a + p.full, 0) / act.length : 0.5;
+    const outs = act.filter((p) => p.with).length;   // (named outs for the drawing code: players breathing with the guide)
     harmony = outs >= C.HARMONY_MIN_PLAYERS && outs / Math.max(1, act.length) >= C.HARMONY_FRACTION;
     groupLv += (mean - groupLv) * 0.25;   // a little smoothing on top of the phones' own
     return (grp = { act, mean, outs });
@@ -196,7 +222,7 @@
   // on a timer, not the animation frame, so the sound keeps following when the tab is in the background
   setInterval(() => { group(); soundUpdate(); }, 33);
 
-  // ---------- sound: a soft pad whose loudness and brightness follow the group's breath ----------
+  // ---------- sound: a soft pad that swells and brightens as the group breathes in, and fades as it breathes out ----------
   let ctx = null, master = null, pad = null;
   function ensureAudio() {
     if (ctx) return ctx;
@@ -250,13 +276,13 @@
     const warm = ph.ph === "out", cool = ph.ph === "in";
     harmGlow += ((harmony ? 1 : 0) - harmGlow) * 0.08;
 
-    // guide: during "breathe out" a thin ring opens from small to large; during "breathe in" it closes again
+    // guide: a thin ring that opens as everyone should breathe in, and closes as they breathe out
     if (ph.ph === "in" || ph.ph === "out") {
-      const e = ph.ph === "out" ? easeInOut(ph.w) : 1 - easeInOut(ph.w);
+      const e = M.guideFull(ph.ph, ph.w);
       g2.beginPath(); g2.arc(cx, cy, r0 + (r1 - r0) * e, 0, Math.PI * 2);
       g2.strokeStyle = warm ? "rgba(255,154,90,.55)" : "rgba(90,168,255,.55)"; g2.lineWidth = 2; g2.setLineDash([6, 8]); g2.stroke(); g2.setLineDash([]);
     }
-    // the group's shape: grows with the mean breath level
+    // the group's shape: fills as the group breathes in, empties as it breathes out
     const rg = r0 + (r1 - r0) * Math.max(0, Math.min(1, groupLv));
     if (harmGlow > 0.02) {
       const glow = g2.createRadialGradient(cx, cy, rg * 0.8, cx, cy, rg * 1.7);
@@ -276,14 +302,14 @@
       g2.fillStyle = "#14151a"; g2.font = `800 ${Math.round(r0 * 0.9)}px -apple-system, system-ui, sans-serif`;
       g2.fillText(String(Math.ceil(ph.left / 1000)), cx, cy);
     }
-    // one dot per player around the shape; size = their breath, solid ring when breathing out
+    // one dot per player around the shape; size = how full their lungs are, solid ring when breathing with the guide
     const list = [...players.values()];
     list.forEach((p, i) => {
       const a = -Math.PI / 2 + (i / Math.max(1, list.length)) * Math.PI * 2;
-      const x = cx + Math.cos(a) * ringR, y = cy + Math.sin(a) * ringR, rr = m * 0.018 + m * 0.045 * p.lv;
+      const x = cx + Math.cos(a) * ringR, y = cy + Math.sin(a) * ringR, rr = m * 0.018 + m * 0.045 * p.full;
       g2.globalAlpha = p.silent ? 0.3 : 1;
       g2.fillStyle = p.color + "55"; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.fill();
-      g2.lineWidth = p.out ? 4 : 1.5; g2.strokeStyle = p.color; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.stroke();
+      g2.lineWidth = p.with ? 4 : 1.5; g2.strokeStyle = p.color; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.stroke();
       g2.fillStyle = "#eef0f6"; g2.font = `600 ${Math.max(11, Math.round(m * 0.022))}px -apple-system, system-ui, sans-serif`;
       g2.fillText(nameOf(p), x, y + m * 0.07);
       g2.globalAlpha = 1;
@@ -292,7 +318,7 @@
     g2.textAlign = "left"; g2.textBaseline = "top"; g2.fillStyle = "#8b90a3"; g2.font = "600 15px -apple-system, system-ui, sans-serif";
     const status = ph.ph === "in" || ph.ph === "out" ? `Cycle ${ph.cyc} of ${CYCLES}` : sess.state === "done" ? "Session over" : players.size ? "Ready when you are: press Begin" : "Waiting for phones";
     g2.fillText(status, 18, 16);
-    g2.fillText(`${outs} of ${act.length} breathing out` + (harmony ? " · together ✓" : ""), 18, 38);
+    g2.fillText(`${outs} of ${act.length} breathing with the guide` + (harmony ? " · together ✓" : ""), 18, 38);
     if (sess.state === "running") {
       const gs = groupScore();
       g2.textAlign = "right"; g2.fillText("Group sync so far", W - 18, 16);
@@ -311,10 +337,13 @@
       p.q(".nm").textContent = nameOf(p);
       p.q(".st").textContent = p.silent ? "not sending" : ST[m.st] || "";
       p.q(".lag").textContent = m.rt == null ? "" : `lag ≈ ${Math.round(m.rt / 2)} ms`;
-      p.q(".meter i").style.width = (p.lv * 100).toFixed(0) + "%";
-      p.q(".meter").classList.toggle("isout", p.out);
+      p.q(".meter i").style.width = (p.full * 100).toFixed(0) + "%";
+      p.q(".meter").classList.toggle("isout", p.with);
+      const po = m.po, pe = p.q(".po");
+      pe.className = "po " + (!po || p.silent ? "" : po[0] ? "ok" : po[1] ? "warn" : "off");
+      pe.textContent = !po || p.silent ? "" : (po[0] ? "upright ✓" : `not upright (${po[2]}°)`) + (p.warnings ? ` · ${p.warnings} posture warning${p.warnings > 1 ? "s" : ""}` : "");
       const s = playerStats(p);
-      p.q(".score").textContent = sess.state === "idle" || !s.n ? (p.out ? "breathing out" : "") : `${s.done} of ${s.n} cycles · sync ${s.sync}`;
+      p.q(".sc").textContent = sess.state === "idle" || !s.n ? "" : `· ${s.done} of ${s.n} cycles · sync ${s.sync}`;
     }
     $("soundBtn").textContent = ctx && ctx.state === "running" ? "Sound on" : ctx ? "Sound off: click to start" : "Start sound";
     $("soundBtn").classList.toggle("on", !!(ctx && ctx.state === "running"));

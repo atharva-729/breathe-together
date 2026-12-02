@@ -7,7 +7,7 @@
 </head>
 <body>
 <!-- One page for everything. Laptop: no room in the address. Phone: ?r=ROOM (from the QR code).
-     ?m=probe (default) = motion probe; ?m=session = the guided breathing session (mic). -->
+     Default = the guided breathing session; ?m=probe = the motion probe (raw traces, recording, download). -->
 <template id="v-host-probe">
 <style>
   :root { --bg:#0b0c10; --panel:#15171e; --line:#262a35; --ink:#eef0f6; --dim:#8b90a3; --ok:#3dd6a3; --warn:#ffc23d; --accent:#5aa8ff; --in:#5aa8ff; --out:#ff9a5a; --rec:#ff5a6a; }
@@ -49,7 +49,7 @@
 <header>
   <div><h1>Breathe Together &middot; motion probe</h1><div class="sub">Can a phone held against the belly see every breath, even quiet ones? No microphone is used.</div></div>
   <div class="hdr-r">
-    <nav class="modes"><a class="cur" href="./">Motion probe</a><a href="./?m=session">Session (mic)</a></nav>
+    <nav class="modes"><a href="./">Session</a><a class="cur" href="./?m=probe">Motion probe</a></nav>
     <span class="pill" id="relayPill">connecting&hellip;</span>
   </div>
 </header>
@@ -124,6 +124,7 @@
   .meter { height:12px; background:#0a0b0e; border-radius:6px; overflow:hidden; margin-top:6px; position:relative; }
   .meter i { display:block; height:100%; width:0; background:var(--c); opacity:.55; }
   .meter.isout i { opacity:1; }
+  .po { font-size:12px; font-weight:700; } .po.ok { color:var(--ok); } .po.off { color:var(--warn); } .po.warn { color:#ff5a6a; }
   .meter .thr { position:absolute; top:0; bottom:0; width:2px; background:var(--ink); opacity:.35; }
   .pc .score { color:var(--dim); font-size:12px; margin-top:4px; font-variant-numeric:tabular-nums; min-height:16px; }
   #stage { position:relative; min-height:0; }
@@ -143,9 +144,9 @@
   nav.modes a.cur { color:var(--ink); border-color:var(--accent); }
 </style>
   <header>
-    <div><h1>Breathe Together</h1><div class="sub">Everyone breathes out together into their phone. Only a number leaves each phone, never audio.</div></div>
+    <div><h1>Breathe Together</h1><div class="sub">Everyone breathes together, phone resting on the belly. No microphone, no camera: only a few numbers leave each phone.</div></div>
     <div class="hdr-r">
-      <nav class="modes"><a href="./">Motion probe</a><a class="cur" href="./?m=session">Session (mic)</a></nav>
+      <nav class="modes"><a class="cur" href="./">Session</a><a href="./?m=probe">Motion probe</a></nav>
       <button id="soundBtn">Start sound</button>
       <label class="vol">Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
       <span class="pill" id="relayPill">connecting…</span>
@@ -160,7 +161,7 @@
       </div>
       <div>
         <button id="begin">Begin (2 min)</button>
-        <div class="sub" id="beginHint" style="margin-top:6px">Scan the code with each phone, tap Start, do the 6-second setup. Then Begin.</div>
+        <div class="sub" id="beginHint" style="margin-top:6px">Each person: scan the code, tap Start, sit upright with the phone flat on the upper belly, do the 10-second setup. Then Begin.</div>
       </div>
       <div>
         <h2>Players <span id="count"></span></h2>
@@ -169,7 +170,7 @@
       </div>
       <footer>
         Phones and this page meet through a free public relay (MQTT, <span id="brokerName">–</span>) using the room code.
-        Each phone sends its breath level (0–1) and whether it's breathing out, about 12 times a second. Nothing is recorded.
+        Each phone sends how full its owner's lungs are (from the phone's tilt) and whether they're sitting upright, about 12 times a second. Nothing is recorded.
       </footer>
     </aside>
     <div id="stage">
@@ -225,75 +226,79 @@
 </template>
 <template id="v-phone-session">
 <link rel="stylesheet" href="phone.css">
-  <div class="link" id="link"><i></i><span id="linkTxt">–</span></div>
-  <h1>Breathe Together</h1>
-  <div class="sub">Follow the rhythm and breathe out gently towards your phone. Only one number ("how much am I breathing out") leaves the phone. No audio is recorded or sent.</div>
-
-  <div id="intro">
-    <div class="card">
-      <div class="lbl">Your name on the screen (optional)</div>
-      <div class="row" style="margin-bottom:0"><input type="text" id="name" placeholder="e.g. Sam" maxlength="24" autocomplete="off"></div>
-    </div>
-    <div class="card">
-      <p style="margin-top:0">Tap Start and allow the microphone. Then a 6-second setup: <b>breathe in</b> for 3 s, then <b>one gentle breath out</b> for 3 s.</p>
-      <p class="small">Hold the phone about 15 cm (a hand-span) from your mouth, bottom edge towards you. Breathe out like fogging a mirror, not a hard blow.</p>
-      <button id="start" class="primary">Start</button>
+<style>
+  .posture { border-width:2px; } .posture.ok { border-color:var(--ok); } .posture.off { border-color:var(--warn); } .posture.warn { border-color:var(--stop); background:#2a1216; }
+  .poword { font-size:20px; font-weight:800; margin-bottom:4px; } .posture.ok .poword { color:var(--ok); } .posture.off .poword { color:var(--warn); } .posture.warn .poword { color:var(--stop); }
+  .posture button { padding:10px; font-size:13px; } .posture #clearUpright { flex:0 0 auto; width:auto; }
+  @keyframes flash { 0%, 50% { background:#5a1420; } 100% { background:#2a1216; } } .posture.flash { animation:flash .8s 2; }
+  #fill { background:var(--in); }
+</style>
+<div class="link" id="link"><i></i><span id="linkTxt">&ndash;</span></div>
+<h1>Breathe Together</h1>
+<div class="sub">Breathe with everyone. Your phone rests on your belly and feels each breath from its tilt. No microphone, no camera: only a few numbers leave the phone.</div>
+<div id="intro">
+  <div class="card">
+    <div class="lbl">Your name on the big screen (optional)</div>
+    <div class="row" style="margin-bottom:0"><input type="text" id="name" placeholder="e.g. Sam" maxlength="24" autocomplete="off"></div>
+  </div>
+  <div class="card">
+    <p style="margin-top:0">Tap Start and allow motion access.</p>
+    <button id="start" class="primary">Start</button>
+  </div>
+</div>
+<div id="postureBox" class="hidden">
+  <div class="card posture" id="posture">
+    <div class="poword" id="poWord">Checking posture&hellip;</div>
+    <div class="small" id="poDetail"></div>
+    <div class="row" style="margin-bottom:0">
+      <button id="setUpright">I'm sitting upright now: use this</button>
+      <button id="clearUpright" class="hidden">Reset</button>
     </div>
   </div>
-
-  <div id="main" class="hidden">
-    <button id="micWarn" class="warn hidden">Mic stopped: tap to turn it back on</button>
-    <div class="card cue idle" id="cue">
-      <div class="word" id="cueWord">Waiting for the host</div>
-      <div class="count" id="cueCount">&nbsp;</div>
-      <div class="cyc" id="cueCyc">The session starts when the host presses Begin.</div>
-    </div>
-    <div class="card">
-      <div class="lbl">Your breath</div>
-      <div class="meter big" id="meter"><i id="meterFill"></i><div class="thr" id="thr"></div></div>
-      <div class="small" style="margin-top:6px"><span id="breathTxt">–</span></div>
-      <div class="small" id="dbTxt"></div>
-      <div class="lbl" style="margin-top:12px">Sounds like your breath <span id="matchVal" style="color:var(--ink)"></span></div>
-      <div class="meter"><i id="matchFill" style="background:var(--accent)"></i></div>
-      <div class="lbl" style="margin-top:14px">Sensitivity <span id="sensVal" style="color:var(--ink)"></span> (testing)</div>
-      <input type="range" id="sens" min="0" max="100" step="1" value="50">
-      <div class="small" style="display:flex;justify-content:space-between"><span>needs more breath</span><button id="sensReset" style="width:auto;padding:4px 10px;font-size:12px">reset</button><span>reacts to less</span></div>
-    </div>
-    <div class="card hidden" id="resultCard" style="text-align:center">
-      <div class="lbl">Your sync</div>
-      <div class="result" id="resultNum">–</div>
-      <div class="small" id="resultTxt"></div>
-    </div>
-    <button id="recal">Redo setup (breathe in, then out)</button>
-    <div class="card small">
-      Keep the screen on: the mic stops when the phone locks. Don't join a video call on this phone (the call takes the mic).
-      <div id="info" style="margin-top:6px"></div>
-    </div>
+</div>
+<div id="postureStep" class="hidden">
+  <div class="card"><p style="margin:0">Sit upright. Hold the phone <b>flat against your upper belly</b> with your palm, screen facing out, top edge just below the ribs. Keep it there for the whole session.</p></div>
+  <button id="ready" class="primary" disabled>Sit upright first</button>
+</div>
+<div id="main" class="hidden">
+  <div class="card cue idle" id="cue">
+    <div class="word" id="cueWord">Waiting for the laptop</div>
+    <div class="count" id="cueCount">&nbsp;</div>
+    <div class="cyc" id="cueCyc">The session starts when the laptop presses Begin.</div>
   </div>
-
-  <div id="overlay" class="overlay hidden">
-    <div class="small" id="ovTop" style="text-align:center">Setup</div>
-    <div class="prompt" id="ovPrompt"></div>
-    <div class="hint" id="ovHint"></div>
-    <div class="bar"><i id="ovBarFill"></i></div>
-    <div id="ovFail" class="hidden">
-      <button id="ovRetry" class="primary">Try again</button>
-    </div>
+  <div class="card">
+    <div class="lbl">Your breath</div>
+    <div class="meter big"><i id="fill"></i></div>
+    <div class="small" style="margin-top:6px" id="breathTxt">&ndash;</div>
   </div>
-
+  <div class="card hidden" id="resultCard" style="text-align:center">
+    <div class="lbl">Your sync</div>
+    <div class="result" id="resultNum">&ndash;</div>
+    <div class="small" id="resultTxt"></div>
+  </div>
+  <button id="recal">Redo setup (one breath in and out)</button>
+  <div class="card small">Keep the screen on and this page open. <span id="info"></span></div>
+</div>
+<div id="overlay" class="overlay hidden">
+  <div class="small" style="text-align:center">Setup: one guided breath</div>
+  <div class="prompt" id="ovPrompt"></div>
+  <div class="hint" id="ovHint"></div>
+  <div class="bar"><i id="ovBarFill"></i></div>
+  <div id="ovFail" class="hidden"><button id="ovRetry" class="primary">Try again</button></div>
+</div>
 </template>
 <script>
 (() => {
   const q = new URLSearchParams(location.search);
-  const view = (q.get("r") ? "phone-" : "host-") + (q.get("m") === "session" ? "session" : "probe");
+  const view = (q.get("r") ? "phone-" : "host-") + (q.get("m") === "probe" ? "probe" : "session");
   if (view.startsWith("phone")) document.querySelector("meta[name=viewport]").content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no";
   document.title = "Breathe Together" + (view.startsWith("phone") ? " \u00b7 phone" : "");
   document.body.appendChild(document.getElementById("v-" + view).content.cloneNode(true));
   const scripts = {
     "host-probe": ["vendor/qrcode.js", "config.js", "relay.js", "motion.js", "plot.js", "probe-host.js"],
-    "host-session": ["vendor/qrcode.js", "config.js", "relay.js", "host.js"],
+    "host-session": ["vendor/qrcode.js", "config.js", "relay.js", "motion.js", "host.js"],
     "phone-probe": ["config.js", "relay.js", "phonelink.js", "motion.js", "plot.js", "probe-phone.js"],
-    "phone-session": ["config.js", "relay.js", "phonelink.js", "breath.js", "phone.js"],
+    "phone-session": ["config.js", "relay.js", "phonelink.js", "motion.js", "phone.js"],
   }[view];
   for (const src of scripts) { const s = document.createElement("script"); s.src = src; s.async = false; document.body.appendChild(s); }
 })();

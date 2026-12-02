@@ -1,45 +1,25 @@
 """End-to-end test in headless Chrome, through the real public relay. Standard library only.
 
-    python tools/e2e.py [--session]      (out files go to tools/out/, which is gitignored)
+    python tools/e2e.py            (screenshots go to tools/out/, which is gitignored)
 
-1. Host page on http://localhost (a secure context, so the fake mic works).
-2. A phone page with Chrome's fake mic playing a generated test sound (quiet, breath, softer breath, a voice-like
-   tone). Checks calibration, the phone's breath level per segment, and that the host's bar follows it.
-3. With --session: two fake phones (follower, random) plus the mic phone run a full guided session; prints the scores.
-
-The test sound is synthetic and is written to tools/out/ only; it never leaves the machine.
+A 30 s session (3 cycles) with three players:
+  - a phone page fed synthetic motion events: upright, breathing that follows its own on-screen cue 0.4 s late
+    (3 deg swing) plus slow creep and jitter; goes through posture, setup and streaming like a real phone
+  - two fake phones: one follows the cue, one breathes at its own rhythm
+Prints each player's sync; the followers should score clearly higher than the random one.
 """
-import base64, functools, urllib.parse, http.server, json, math, os, random, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request, wave
+import base64, functools, urllib.parse, http.server, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "tools", "out")
-SR = 48000
-# test sound timeline (seconds), loops: calibration sees quiet then breath, then test segments
-SEGS = [("quiet", 4.5), ("breath", 4.5), ("quiet", 3), ("breath", 3), ("quiet", 3), ("soft", 3), ("quiet", 3), ("voice", 3), ("quiet", 3),
-        ("noise", 3), ("quiet", 3)]   # noise = loud broadband rustle/fan: plenty of energy, but not breath-shaped
 
-
-def make_wav(path):
-    rnd = random.Random(1)
-    out, lp, ph = [], 0.0, 0.0
-    for kind, dur in SEGS:
-        n = int(dur * SR)
-        for i in range(n):
-            w = rnd.uniform(-1, 1)
-            lp += 0.06 * (w - lp)                       # low-passed noise ~ breath on a mic
-            x = 0.0006 * w                              # room hiss
-            fade = min(1, i / (0.3 * SR), (n - i) / (0.3 * SR))
-            if kind == "breath": x += 0.12 * lp * fade
-            if kind == "soft": x += 0.05 * lp * fade
-            if kind == "noise": x += 0.25 * w * fade
-            if kind == "voice":
-                ph += 2 * math.pi * 140 * (1 + 0.01 * math.sin(2 * math.pi * 5 * i / SR)) / SR   # ~140 Hz voice, gentle vibrato
-                x += 0.06 * fade * sum(math.sin(h * ph) / h for h in range(1, 9))
-            out.append(max(-1, min(1, x)))
-    with wave.open(path, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes(b"".join(struct.pack("<h", int(v * 32767)) for v in out))
-
+SIM = """(() => { const buf = []; const t0 = performance.now();
+  setInterval(() => { const now = performance.now(); buf.push([now, window.__phone.target()]);
+    while (buf.length > 1 && buf[0][0] < now - 400) buf.shift();
+    const full = buf[0][1], creep = 2 * Math.sin((now - t0) / 60000 * Math.PI);
+    const th = (3 * (full - 0.5) * 2 + creep + (Math.random() - 0.5) * 0.15) * Math.PI / 180;
+    window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x: 0.2, y: 9.81 * Math.cos(th), z: 9.81 * Math.sin(th) },
+      rotationRate: { alpha: 0, beta: 0, gamma: 0 }, interval: 16 })); }, 16); })(); true"""
 
 # ---- a tiny Chrome DevTools Protocol client over a raw WebSocket ----
 class Page:
@@ -119,70 +99,47 @@ def wait(page, expr, timeout=30):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    session = "--session" in sys.argv
     os.makedirs(OUT, exist_ok=True)
-    wav = os.path.join(OUT, "fake-mic.wav"); make_wav(wav)
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(type("Q", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=ROOT))
-    httpd.handle_error = lambda *a: None   # browsers drop connections; not interesting
+    httpd.handle_error = lambda *a: None
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     web = f"http://localhost:{httpd.server_address[1]}"
     dbg = 9333
-    prof = tempfile.mkdtemp(prefix="bt-chrome-")
-    chrome = subprocess.Popen([chrome_exe(), "--headless=new", f"--remote-debugging-port={dbg}", f"--user-data-dir={prof}", "--no-first-run",
-        "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={wav}",
-        "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
+    chrome = subprocess.Popen([chrome_exe(), "--headless=new", f"--remote-debugging-port={dbg}", f"--user-data-dir={tempfile.mkdtemp(prefix='bt-chrome-')}",
+        "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
         "--disable-backgrounding-occluded-windows", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
             try: urllib.request.urlopen(f"http://127.0.0.1:{dbg}/json/version"); break
             except OSError: time.sleep(0.2)
-        host = open_page(dbg, f"{web}/?m=session")
+        host = open_page(dbg, f"{web}/?secs=30")
         wait(host, "document.getElementById('relayPill').className.includes('on')", 40)
         room = host.js("window.__host.room"); join = host.js("window.__host.joinUrl")
-        print("host connected, room", room, "join", join)
-        phone = open_page(dbg, join + "&auto&n=MicPhone", 390, 844)
-        t_start = time.time()
-        cal = wait(phone, "window.__phone.cal && JSON.stringify(window.__phone.cal)", 25)
-        print("calibration:", {k: v for k, v in json.loads(cal).items() if k not in ("quietSpec", "print")}, f"after {time.time() - t_start:.1f}s")
-        # sample phone and host every 50 ms for one loop of the test sound
-        loop = sum(d for _, d in SEGS)
-        rows = []
-        t0 = time.time()
-        while time.time() - t0 < loop + 1:
-            r = phone.js("JSON.stringify([performance.now(), window.__phone.r.level, window.__phone.r.out, window.__phone.r.voice, window.__phone.r.match || 0])")
-            h = host.js("JSON.stringify([...window.__host.players.values()].map(p => [p.lv, p.out]))")
-            rows.append((time.time() - t0, json.loads(r), json.loads(h)))
-            time.sleep(0.05)
-        with open(os.path.join(OUT, "levels.json"), "w") as f: json.dump(rows, f)
-        # summary: phone level trace as a sparkline, plus host lag by cross-correlation
-        ph = [r[1][1] for r in rows]; hs = [(r[2][0][0] if r[2] else 0) for r in rows]
-        blocks = " ▁▂▃▄▅▆▇█"
-        print("phone level :", "".join(blocks[min(8, int(v * 8.99))] for v in ph[::4]))
-        print("host  bar   :", "".join(blocks[min(8, int(v * 8.99))] for v in hs[::4]))
-        print("breath match:", "".join(blocks[min(8, int(r[1][4] * 8.99))] for r in rows[::4]))
-        print("phone voice :", "".join("v" if r[1][3] else "·" for r in rows[::4]))
-        print("phone out   :", "".join("O" if r[1][2] else "·" for r in rows[::4]))
-        best = max(range(0, 20), key=lambda k: sum(a * b for a, b in zip(ph, hs[k:])))
-        print(f"host bar lags the phone by about {best * 50} ms (sampling every 50 ms, incl. relay)")
-        phone.shot(os.path.join(OUT, "phone.png")); host.shot(os.path.join(OUT, "host-lobby.png"))
-        if session:
-            fakes = open_page(dbg, f"{web}/tools/fake-phones.html?r={room}&b=0&modes=follow,random", 600, 300)
-            wait(host, "window.__host.players.size >= 3", 30)
-            host.js("document.getElementById('begin').click()")
-            print("session started")
-            dur = host.js("CONFIG.SESSION_S")
-            time.sleep(15); host.shot(os.path.join(OUT, "host-session.png")); phone.shot(os.path.join(OUT, "phone-session.png"))
-            wait(host, "window.__host.sess.state === 'done'", dur + 20)
-            res = host.js("""JSON.stringify([...window.__host.players.values()].map(p => ({ name: p.last && p.last.n,
-                cycles: p.cycles.filter(Boolean).length, done: p.cycles.filter(c => c && c.sync >= CONFIG.CYCLE_DONE_MIN).length,
-                sync: Math.round(p.cycles.filter(Boolean).reduce((a, c) => a + c.sync, 0) / Math.max(1, p.cycles.filter(Boolean).length) * 100) })))""")
-            print("results:", res)
-            print("group score:", host.js("document.getElementById('endScore').textContent"))
-            host.shot(os.path.join(OUT, "host-end.png")); phone.shot(os.path.join(OUT, "phone-end.png"))
+        print("host connected, room", room)
+        phone = open_page(dbg, join + "&auto&n=SimPhone", 390, 844)
+        wait(phone, "!!window.__phone", 15)
+        phone.js(SIM)
+        wait(phone, "window.__phone.po && window.__phone.po.ok && !document.getElementById('ready').disabled", 15)
+        print("phone: posture upright")
+        phone.js("document.getElementById('ready').click()")
+        cal = wait(phone, "window.__phone.cal ? JSON.stringify({swing: window.__phone.cal.swing, corr: window.__phone.cal.corr}) : (document.getElementById('ovFail').classList.contains('hidden') ? '' : 'FAILED')", 20)
+        print("phone setup:", cal)
+        if cal == "FAILED": print(phone.js("document.getElementById('ovHint').textContent")); return
+        open_page(dbg, f"{web}/tools/fake-phones.html?r={room}&b=0&modes=follow,random", 600, 300)
+        wait(host, "window.__host.players.size >= 3", 30)
+        host.js("document.getElementById('begin').click()")
+        print("session started (30 s)")
+        time.sleep(12); host.shot(os.path.join(OUT, "host-session.png")); phone.shot(os.path.join(OUT, "phone-session.png"))
+        wait(host, "window.__host.sess.state === 'done'", 60)
+        res = host.js("""JSON.stringify([...window.__host.players.values()].map(p => ({ name: p.last && p.last.n,
+            syncs: p.cycles.map(c => c && Math.round(c.sync * 100)), done: p.cycles.filter(c => c && c.sync >= CONFIG.CYCLE_DONE_MIN).length })))""")
+        for r in json.loads(res): print(f"  {r['name']:18s} sync per cycle {r['syncs']}  cycles in sync {r['done']}")
+        print("group score:", host.js("document.getElementById('endScore').textContent"))
+        time.sleep(1.5)
+        host.shot(os.path.join(OUT, "host-end.png")); phone.shot(os.path.join(OUT, "phone-end.png"))
         print("screenshots in", OUT)
     finally:
-        chrome.terminate()
-        httpd.shutdown()
+        chrome.terminate(); httpd.shutdown()
 
 
 if __name__ == "__main__":

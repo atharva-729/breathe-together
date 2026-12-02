@@ -74,7 +74,8 @@
       this.ang = [0, 0, 0]; this.angLp = [0, 0, 0]; this.snaps++;
     }
     // t: ms; acc: accelerationIncludingGravity [x,y,z] m/s²; rot: rotationRate [alpha,beta,gamma] deg/s
-    // -> { grav, gyro } degrees along the breathing axis (sign arbitrary), snapped: true when it just restarted
+    // -> { grav, gyro } degrees along the breathing axis (sign arbitrary), dg: the gravity tilt vector (degrees, slow
+    //    creep removed) for a fixed axis from setup, snapped: true when it just restarted
     push(t, acc, rot) {
       const o = this.o, dt = this.t === null ? 0 : Math.min(0.2, Math.max(0, (t - this.t) / 1000)); this.t = t;
       const k = (tau) => (dt ? 1 - Math.exp(-dt / tau) : 1);
@@ -99,7 +100,7 @@
         const by = this.by.push(this.angLp, dt);
         dy = [0, 1, 2].map((i) => this.angLp[i] - by[i]);
       }
-      return { grav: this.tg.push(t, dg), gyro: dy ? this.ty.push(t, dy) : 0, snapped };
+      return { grav: this.tg.push(t, dg), gyro: dy ? this.ty.push(t, dy) : 0, dg, snapped };
     }
   }
 
@@ -141,7 +142,37 @@
     return a + ": sit up straight";
   }
 
-  const api = { BreathMotion, LevelTrend, mainAxis, Posture, postureText };
+  // ---------- Guide and setup ----------
+  const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
+  // how full the lungs should be (0..1): rises over the breathe-in window, falls over the breathe-out window
+  const guideFull = (ph, w) => (ph === "in" ? ease(w) : ph === "out" ? 1 - ease(w) : 0.5);
+  function pearson(x, y) {
+    const n = x.length; if (n < 3) return 0;
+    let mx = 0, my = 0; for (let i = 0; i < n; i++) { mx += x[i] / n; my += y[i] / n; }
+    let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < n; i++) { const a = x[i] - mx, b = y[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
+    return sxx > 1e-12 && syy > 1e-12 ? sxy / Math.sqrt(sxx * syy) : 0;
+  }
+  // Setup breath: samples [{ dg, g }] (tilt vector, guide fullness at that moment). The breathing axis is the main
+  // direction of the tilt; its sign is chosen so that breathing in reads as rising; amp = half the swing (5th-95th pct).
+  // -> { axis, amp, swing, corr, ok, why }
+  function calibrateBreath(samples, cfg) {
+    const dgs = samples.map((s) => s.dg), gs = samples.map((s) => s.g);
+    let axis = mainAxis(dgs, null);
+    if (!axis) return { ok: false, why: "still", swing: 0, corr: 0 };
+    let proj = dgs.map((v) => v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2]);
+    let corr = pearson(proj, gs);
+    if (corr < 0) { axis = axis.map((x) => -x); proj = proj.map((x) => -x); corr = -corr; }
+    const so = proj.slice().sort((a, b) => a - b), pc = (p) => so[Math.min(so.length - 1, Math.floor(p * so.length))];
+    const swing = pc(0.95) - pc(0.05);
+    const out = { axis, amp: Math.max(1e-3, swing / 2), swing, corr, ok: false, why: "" };
+    if (swing < cfg.CAL_MIN_SWING_DEG) out.why = "still";
+    else if (corr < cfg.CAL_MIN_CORR) out.why = "timing";
+    else out.ok = true;
+    return out;
+  }
+
+  const api = { BreathMotion, LevelTrend, mainAxis, Posture, postureText, guideFull, pearson, calibrateBreath, ease };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Motion = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

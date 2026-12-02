@@ -8,10 +8,11 @@
 <body>
 <h3>Fake phones (testing only)</h3>
 <p>Simulated players that send the same messages as a real phone, through the real relay.<br>
-<code>?r=ROOM&amp;b=0&amp;modes=follow,random</code> · follow = breathes out on every "breathe out" cue; random = breathes out at random times.</p>
+<code>?r=ROOM&amp;b=0&amp;modes=follow,random</code> · follow = breathes with the cue; random = breathes at its own rhythm.</p>
 <table id="tbl"></table>
 <script src="../config.js"></script>
 <script src="../relay.js"></script>
+<script src="../motion.js"></script>
 <script>
 (async () => {
   const C = window.CONFIG, R = window.Relay;
@@ -33,21 +34,22 @@
     };
     fakes.push(f);
   }
-  const REACT_MS = 500;   // a person reacting to the cue
+  // follow = breathes with the cue (0.5 s late); random = breathes at its own rhythm (5-9 s cycles), ignoring the cue
+  const REACT_MS = 500;
+  for (const f of fakes) { f.period = 5000 + Math.random() * 4000; f.phase0 = Math.random() * 10000; }
   setInterval(() => {
     const now = performance.now();
     for (const f of fakes) {
-      if (f.mode === "follow") f.wantOut = f.ph === "out" && now - f.phAt > REACT_MS && now - f.phAt < C.OUT_S * 1000 - 300;
-      else if (f.mode === "random") { if (now > f.nextFlip) { f.wantOut = !f.wantOut; f.nextFlip = now + 1500 + Math.random() * 4000; } }
-      const target = f.wantOut ? 0.7 + 0.2 * Math.sin(now / 400) : 0;
-      f.lv += (target - f.lv) * 0.4;
-      if (f.out) { if (f.lv < C.OUT_THRESHOLD * C.OUT_RELEASE) { f.out = false; f.aboveSince = null; } }
-      else if (f.lv > C.OUT_THRESHOLD) { if (f.aboveSince === null) f.aboveSince = now; if (now - f.aboveSince > C.OUT_HOLD_MS) f.out = true; }
-      else f.aboveSince = null;
-      f.c.publish(T.phone(f.id), { t: "s", i: "breath", n: f.name, seq: ++f.seq, lv: Math.round(f.lv * 100) / 100, o: f.out ? 1 : 0, st: 2, rt: null });
+      let full = 0.5;
+      if (f.mode === "follow" && (f.ph === "in" || f.ph === "out")) {
+        const since = now - f.phAt - REACT_MS, len = (f.ph === "in" ? C.IN_S : C.OUT_S) * 1000;
+        full = since < 0 ? (f.ph === "in" ? 0 : 1) : Motion.guideFull(f.ph, since / len);
+      } else if (f.mode === "random") full = 0.5 + 0.5 * Math.sin((2 * Math.PI * (now + f.phase0)) / f.period);
+      f.b = Math.max(-1.5, Math.min(1.5, (full * 2 - 1) + (Math.random() - 0.5) * 0.15));
+      f.c.publish(T.phone(f.id), { t: "s", i: "motion", n: f.name, seq: ++f.seq, b: Math.round(f.b * 100) / 100, st: 2, rt: null, po: [1, 0, 5] });
       f.sent++;
     }
-    document.getElementById("tbl").innerHTML = fakes.map((f) => `<tr><td>${f.name}</td><td>${f.ph}</td><td>lv ${f.lv.toFixed(2)}</td><td>${f.out ? "OUT" : ""}</td><td>${f.sent} sent</td></tr>`).join("");
+    document.getElementById("tbl").innerHTML = fakes.map((f) => `<tr><td>${f.name}</td><td>${f.ph}</td><td>b ${f.b.toFixed(2)}</td><td>${f.sent} sent</td></tr>`).join("");
   }, 1000 / C.SEND_HZ);
 })();
 </script>
