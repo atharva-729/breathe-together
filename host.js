@@ -11,6 +11,29 @@
   const CYC = C.IN_S + C.OUT_S;
   let CYCLES = 1;   // set from the session-length slider (?secs= presets it, for tests)
   const ST = ["joined", "setting up", "ready", "no motion readings"];
+  // what each phone's step (sg) means, and which group it counts in for the "waiting for" summary
+  const WARN = "#ffc23d", BAD = "#ff5a6a", OK = "#3dd6a3", TRAIN = "#5aa8ff";
+  const STAGE = {
+    start: ["opened the page · hasn't tapped Start", WARN, "start"],
+    nomotion: ["no motion readings · allow motion access", BAD, "start"],
+    posture: ["fixing posture", WARN, "posture"],
+    "posture-back": ["fixing posture · leaning back", WARN, "posture"],
+    "posture-fwd": ["fixing posture · hunched forward", WARN, "posture"],
+    "posture-side": ["fixing posture · leaning sideways", WARN, "posture"],
+    upright: ["upright · training breath next", TRAIN, "training"],
+    "train-get": ["training breath · getting ready", TRAIN, "training"],
+    "train-in": ["training breath · breathing in", TRAIN, "training"],
+    "train-out": ["training breath · breathing out", TRAIN, "training"],
+    "train-retry-still": ["training: breath not felt · retrying", BAD, "training"],
+    "train-retry-timing": ["training: off the cue · retrying", BAD, "training"],
+    ready: ["training done ✓", OK, "ready"],
+  };
+  function stageOf(p) {
+    const m = p.last || {};
+    if (p.silent) return ["not sending", "#8b90a3", "gone"];
+    const s = STAGE[m.sg] || (m.st === 2 ? STAGE.ready : m.st === 3 ? STAGE.nomotion : m.st === 1 ? STAGE["train-get"] : STAGE.start);
+    return m.tr > 1 && s[2] === "training" ? [s[0] + ` (try ${m.tr})`, s[1], s[2]] : s;
+  }
   const M = window.Motion;
   const TRACE_MS = 15000;   // breath trace shown next to each person
 
@@ -337,8 +360,8 @@
       g2.fillStyle = "#eef0f6"; g2.font = `700 19px ${F}`; g2.fillText(nameOf(p), x, ty); ty += 23;
       // status: setting up / posture
       const po = m2.po;
-      let st = p.silent ? ["not sending", "#8b90a3"] : !ready ? [ST[m2.st] || "joined", "#ffc23d"]
-        : po && !po[0] ? [`not upright (${po[2]}°)`, "#ff5a6a"] : ["ready · upright ✓", "#3dd6a3"];
+      let st = !ready ? stageOf(p) : po && !po[0] ? [`not upright (${po[2]}°)`, BAD]
+        : [sess.state === "idle" ? "training done ✓ · upright" : "upright ✓", OK];
       if (p.warnings && ready) st = [st[0] + ` · ${p.warnings} posture warning${p.warnings > 1 ? "s" : ""}`, st[1]];
       g2.fillStyle = st[1]; g2.font = `600 15px ${F}`; g2.fillText(st[0], x, ty); ty += 20;
       // sync so far
@@ -364,10 +387,23 @@
     if (!list.length) { g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillStyle = "#8b90a3"; g2.font = `600 18px ${F}`; g2.fillText("No one yet: scan the code to join", cx, cy + r1 + 40); }
     // top-left status, top-right live group sync (big enough to read on a shared screen)
     g2.textAlign = "left"; g2.textBaseline = "top"; g2.fillStyle = "#8b90a3"; g2.font = `600 18px ${F}`;
-    const nReady = list.filter((p) => p.last && p.last.st === 2 && !p.silent).length;
-    const status = ph.ph === "in" || ph.ph === "out" ? `Cycle ${ph.cyc} of ${CYCLES}` : sess.state === "done" ? "Session over"
-      : list.length ? `${nReady} of ${list.length} ready · press Begin when everyone is` : "Waiting for people to join";
-    g2.fillText(status, 18, 14);
+    if (sess.state === "idle" && list.length) {
+      // for whoever runs the laptop: is everyone's training done, and if not, who is where
+      const here = list.filter((p) => !p.silent), by = { start: 0, posture: 0, training: 0, ready: 0 };
+      for (const p of here) by[stageOf(p)[2]]++;
+      if (here.length && by.ready === here.length) {
+        g2.fillStyle = OK; g2.font = `800 22px ${F}`;
+        g2.fillText(`Everyone's training is done (${here.length} of ${here.length}) ✓ · press Begin`, 18, 14);
+      } else {
+        g2.fillStyle = "#eef0f6"; g2.font = `700 20px ${F}`;
+        g2.fillText(`${by.ready} of ${here.length} done with training · wait before pressing Begin`, 18, 14);
+        const wait = [[by.training, "in training"], [by.posture, "fixing posture"], [by.start, "haven't tapped Start"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+        g2.fillStyle = WARN; g2.font = `600 17px ${F}`; g2.fillText("Still waiting: " + wait.join(" · "), 18, 42);
+      }
+    } else {
+      const status = ph.ph === "in" || ph.ph === "out" ? `Cycle ${ph.cyc} of ${CYCLES}` : sess.state === "done" ? "Session over" : "Waiting for people to join";
+      g2.fillText(status, 18, 14);
+    }
     if (sess.state === "running") g2.fillText(`${outs} of ${act.length} breathing with the guide` + (harmony ? " · together ✓" : ""), 18, 40);
     if (sess.state !== "idle") {
       const gs = groupScore();

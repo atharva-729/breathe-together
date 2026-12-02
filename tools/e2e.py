@@ -121,6 +121,7 @@ def main():
         phone.js(SIM)
         wait(phone, "window.__phone.po && window.__phone.po.ok && !document.getElementById('ready').disabled", 15)
         print("phone: posture upright")
+        time.sleep(4); host.shot(os.path.join(OUT, "host-training.png"))
         # (no tap: the training breath starts on its own once upright)
         cal = wait(phone, "window.__phone.cal ? JSON.stringify({swing: window.__phone.cal.swing, corr: window.__phone.cal.corr}) : (document.getElementById('ovFail').classList.contains('hidden') ? '' : 'FAILED')", 45)
         print("phone setup:", cal)

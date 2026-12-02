@@ -19,6 +19,7 @@
   let st = 0, started = false, cal = null, calRun = null, lastMotion = 0, audio = null, flashUntil = 0;
   // hands-free flow: "intro" -> "posture" (talks until upright) -> "setup" (training breath) -> "ready" (session)
   let flow = "intro", uprightSince = null, lastPostureSay = 0, talking = false;
+  let trainStage = null, tries = 0;   // for the laptop: which step of the training breath, and which attempt
   let dg = [0, 0, 0], b = 0, po = null;
   window.__phone = { get b() { return b; }, get st() { return st; }, get cal() { return cal; }, get po() { return po; }, target: () => target() };
 
@@ -128,7 +129,7 @@
   const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   async function setup() {
     if (calRun) return;
-    st = 1; cal = null; flow = "setup";
+    st = 1; cal = null; flow = "setup"; trainStage = "get"; tries++;
     $("overlay").classList.remove("hidden"); $("ovFail").classList.add("hidden");
     calRun = { samples: [], g: 0.5 };
     $("ovPrompt").textContent = "Get ready"; $("ovHint").textContent = "Phone flat on your upper belly, sitting upright. Breathe out a little."; $("ovBarFill").style.width = "0%";
@@ -137,7 +138,7 @@
     calRun.samples = [];
     for (const [ph, secs, word, hint, color] of [["in", C.IN_S, "Breathe in slowly…", "Let your belly push the phone out.", "var(--in)"],
                                                   ["out", C.OUT_S, "Breathe out slowly…", "Let your belly fall back.", "var(--out)"]]) {
-      $("ovPrompt").textContent = word; $("ovHint").textContent = hint; $("ovBarFill").style.background = color;
+      $("ovPrompt").textContent = word; $("ovHint").textContent = hint; $("ovBarFill").style.background = color; trainStage = ph;
       say(ph === "in" ? "Breathe in slowly" : "And breathe out slowly");
       const t0 = performance.now(), ms = secs * 1000;
       while (performance.now() - t0 < ms) {
@@ -150,7 +151,7 @@
     const c = M.calibrateBreath(calRun.samples, C);
     calRun = null;
     if (!c.ok) {
-      st = 0;
+      st = 0; trainStage = "retry-" + c.why;
       $("ovPrompt").textContent = c.why === "still" ? "Couldn't feel that breath" : "That breath didn't follow the cue";
       $("ovHint").textContent = c.why === "still"
         ? `The phone only tipped ${c.swing.toFixed(2)}° (need ${C.CAL_MIN_SWING_DEG}°). Press it flat against your upper belly and breathe into your belly, then try again.`
@@ -160,10 +161,10 @@
       await say((c.why === "still" ? "I couldn't feel that breath. Press the phone flat against your belly, and breathe into your belly."
         : "That breath didn't follow my voice. Breathe in when I say in, and out when I say out.") + " Let's try again.");
       $("overlay").classList.add("hidden");
-      flow = "posture"; uprightSince = null; lastPostureSay = performance.now();
+      flow = "posture"; trainStage = null; uprightSince = null; lastPostureSay = performance.now();
       return;
     }
-    cal = c; st = 2; flow = "ready";
+    cal = c; st = 2; flow = "ready"; trainStage = null;
     say("Training done. Keep the phone where it is. The session will start soon.");
     $("info").textContent = `Setup: your breath tips the phone ${c.swing.toFixed(1)}° · followed the cue ${Math.round(c.corr * 100)}%`;
     $("overlay").classList.add("hidden"); $("postureStep").classList.add("hidden"); $("main").classList.remove("hidden");
@@ -173,9 +174,14 @@
   $("recal").addEventListener("click", setup);
 
   // ---------- stream to the laptop: a few numbers, SEND_HZ times a second ----------
+  // sg = the exact step this person is on, so whoever runs the laptop can start when everyone's training is done
+  const stage = () => !started ? "start" : !motionOK() ? "nomotion" : flow === "ready" ? "ready"
+    : flow === "setup" ? "train-" + (trainStage || "get")
+    : !po ? "posture" : po.ok ? "upright"
+    : "posture-" + (Math.abs(po.back) >= Math.abs(po.side) ? (po.back > 0 ? "back" : "fwd") : "side");
   setInterval(() => {
     const code = !started ? 0 : !motionOK() ? 3 : st;
-    link.send({ t: "s", b: code === 2 ? Math.round(b * 100) / 100 : 0, st: code, rt: link.rtt,
+    link.send({ t: "s", b: code === 2 ? Math.round(b * 100) / 100 : 0, st: code, rt: link.rtt, sg: stage(), tr: tries,
       po: po ? [po.ok ? 1 : 0, po.warn ? 1 : 0, Math.round(po.tilt)] : null });
   }, 1000 / C.SEND_HZ);
 

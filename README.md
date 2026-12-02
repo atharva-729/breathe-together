@@ -10,19 +10,20 @@ One page for everything: **https://atharva-729.github.io/breathe-together/**
 2. **Each person** scans the QR code with their phone's camera. The same page opens in phone mode.
    - Optionally type a name, tap **Start**, and allow motion access. Volume up (iPhone: silent mode off).
    - From here on **the phone talks you through everything**, since it sits on your belly where you can't see it.
-   - **Sit upright** and hold the phone **flat against your upper belly** with your palm: screen facing out, top edge just below the ribs. A picture showing exactly where (side and front view) is on the phone's start screen and on the laptop.
+   - **Sit upright** and hold the phone **flat against your upper belly** with your palm: screen facing out, top edge just below the ribs. A picture showing exactly where is on the phone's start screen and on the laptop.
    - It tells you how to fix your posture ("You're leaning back. Sit up straight.") until you're upright, then says "You're upright now. Let's do the training breath."
    - **Training breath (10 s):** it says "Breathe in…" (4 s) and "Breathe out…" (6 s). The phone learns which way and how far your breath tips it. If it couldn't feel the breath, it says so and tries again on its own.
    - If posture reads wrong for someone (phones sit tilted on some bellies), they can tap **I'm sitting upright now: use this**.
    - The person appears on the laptop screen as a bubble, with their name, ready/posture status and a live trace of their belly moving.
-3. **Laptop:** set the **Session** slider (15 s to 5 min, 30 s by default) and press **Begin**. The session is a run of breaths: **breathe in 4 s, breathe out 6 s**, so the length rounds to whole 10 s breaths (the slider shows how many). Every phone says "Breathe in" / "Breathe out" at each change; the cue and countdown also show on the laptop.
-4. **During the session:**
+3. **Laptop:** the screen shows the exact step each person is on (hasn't tapped Start, fixing posture and how, training breath in / out, retrying, training done). The line at the top says how many are done with training and who you're still waiting for; it turns green ("Everyone's training is done") when it's time to start.
+4. **Laptop:** set the **Session** slider (15 s to 5 min, 30 s by default) and press **Begin**. The session is a run of breaths: **breathe in 4 s, breathe out 6 s**, so the length rounds to whole 10 s breaths (the slider shows how many). Every phone says "Breathe in" / "Breathe out" at each change; the cue and countdown also show on the laptop.
+5. **During the session:**
    - The central shape fills as the group breathes in and empties as it breathes out. A dashed ring shows where it should be.
    - Each person has a bubble around the shape. Its size is how full their lungs are, and it gets a thick ring when they're breathing with the guide.
    - Their stats sit right under the bubble: name, posture, sync so far ("sync 94 · 2 of 3 cycles in sync"), and a 15 s trace of their belly moving, drawn over the dashed guide curve.
    - A soft drone swells and brightens with the group's breath. When most people breathe with the guide, a harmony joins in.
    - If someone's posture stays off for more than 5 s, their phone tells them how to fix it (and vibrates on Android).
-5. **End:** a group sync score (0–100), and for each player how many cycles they were in sync. Each phone also says its own score.
+6. **End:** a group sync score (0–100), and for each player how many cycles they were in sync. Each phone also says its own score.
 
 Works on iPhone (Safari/Chrome) and Android Chrome. Phones can be on any network; mobile data is fine. Keep the phone screen on.
 
@@ -53,7 +54,7 @@ The **Motion probe** tab on the laptop page is the testing tool. It shows each p
 | `probe-host.js`, `probe-phone.js`, `plot.js` | Motion probe: live traces, recording, download |
 | `config.js` | All tunable values |
 | `relay.js`, `phonelink.js` | Tiny MQTT-over-WebSocket client and room helpers |
-| `img/phone-placement.svg` | Picture of where to hold the phone (side and front view) |
+| `img/phone-placement.svg` | Picture of where to hold the phone (side view) |
 | `vendor/qrcode.js` | qrcode-generator 1.4.4 (MIT) |
 | `serve.py` | Optional: serve over HTTPS on a local network |
 | `tools/e2e.py` | Headless Chrome test through the real relay: a simulated phone (synthetic motion) plus fake phones run a short session |
