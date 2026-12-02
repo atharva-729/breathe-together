@@ -105,18 +105,18 @@ def main():
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     web = f"http://localhost:{httpd.server_address[1]}"
     dbg = 9333
-    chrome = subprocess.Popen([chrome_exe(), "--headless=new", f"--remote-debugging-port={dbg}", f"--user-data-dir={tempfile.mkdtemp(prefix='bt-chrome-')}",
+    chrome = subprocess.Popen([chrome_exe(), "--headless=new", "--mute-audio", f"--remote-debugging-port={dbg}", f"--user-data-dir={tempfile.mkdtemp(prefix='bt-chrome-')}",
         "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
         "--disable-backgrounding-occluded-windows", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
             try: urllib.request.urlopen(f"http://127.0.0.1:{dbg}/json/version"); break
             except OSError: time.sleep(0.2)
-        host = open_page(dbg, f"{web}/?secs=30")
+        host = open_page(dbg, f"{web}/?secs=30&mute")
         wait(host, "document.getElementById('relayPill').className.includes('on')", 40)
         room = host.js("window.__host.room"); join = host.js("window.__host.joinUrl")
         print("host connected, room", room)
-        phone = open_page(dbg, join + "&auto&n=SimPhone", 390, 844)
+        phone = open_page(dbg, join + "&auto&mute&n=SimPhone", 390, 844)
         wait(phone, "!!window.__phone", 15)
         phone.js(SIM)
         wait(phone, "window.__phone.po && window.__phone.po.ok && !document.getElementById('ready').disabled", 15)

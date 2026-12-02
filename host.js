@@ -158,7 +158,7 @@
                       : { ph: "out", left: (CYC - w) * 1000, cyc: k + 1, w: (w - C.IN_S) / C.OUT_S };
   }
   function begin() {
-    ensureAudio(); ctx.resume();
+    if (!q.has("mute")) { ensureAudio(); ctx.resume(); }   // tests pass ?mute: no sound at all
     const t0 = performance.now();
     // players already set up count from the start; anyone else from their first message (late joiners skip a cycle)
     for (const p of players.values()) { p.samples = []; p.cycles = []; p.first = active(p) ? t0 : null; p.warnings = 0; }
@@ -424,10 +424,18 @@
       g2.textAlign = "right"; g2.fillText("Group sync", W - 18, 14);
       g2.fillStyle = "#3dd6a3"; g2.font = `800 48px ${F}`; g2.fillText(gs == null ? "–" : gs, W - 18, 38);
     }
-    $("howto").classList.toggle("hidden", sess.state !== "idle");
+    const ex = explainOpen();
+    $("explain").classList.toggle("hidden", !ex);
+    $("explainBtn").textContent = ex ? "Hide how it works" : "How it works";
+    $("howto").classList.toggle("hidden", sess.state !== "idle" || ex);
     $("howto").classList.toggle("compact", list.length > 0);
     requestAnimationFrame(draw);
   }
+  // "How it works" panel: open by itself while nobody has joined; the button (or Close) overrides that
+  let explainManual = null;
+  function explainOpen() { return explainManual !== null ? explainManual : players.size === 0 && sess.state === "idle"; }
+  $("explainBtn").onclick = () => { explainManual = !explainOpen(); };
+  $("explainClose").onclick = () => { explainManual = false; };
   const easeInOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
   requestAnimationFrame(draw);
 

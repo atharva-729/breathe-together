@@ -54,7 +54,7 @@ The **Motion probe** tab on the laptop page is the testing tool. It shows each p
 | `probe-host.js`, `probe-phone.js`, `plot.js` | Motion probe: live traces, recording, download |
 | `config.js` | All tunable values |
 | `relay.js`, `phonelink.js` | Tiny MQTT-over-WebSocket client and room helpers |
-| `img/phone-placement.svg` | Picture of where to hold the phone (side view) |
+| `img/how-to-hold.svg` | Animated picture of where to hold the phone (side view, breathing at the app's rhythm) |
 | `vendor/qrcode.js` | qrcode-generator 1.4.4 (MIT) |
 | `serve.py` | Optional: serve over HTTPS on a local network |
 | `tools/e2e.py` | Headless Chrome test through the real relay: a simulated phone (synthetic motion) plus fake phones run a short session |

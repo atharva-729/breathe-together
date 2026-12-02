@@ -142,3 +142,16 @@ The mic version could not catch quiet breathers and cannot hear breathing in at 
   - 0.25° breath in 0.5° jitter: ready (weak signal), followed the cue 87%;
   - orientation-only phone: ready, followed the cue 94%.
 - `tools/e2e.py` still gives SimPhone 94 / 100 / 100.
+
+## Explaining it on the page itself
+
+- `img/how-to-hold.svg` replaces the still picture. It's an animated side view at the app's rhythm (4 s in, 6 s out): the belly pushes the phone out and the phone tips. It has numbered labels (sit upright; phone flat on the upper belly; palm on it) and "not on the chest". The movement is exaggerated, and the picture says so. SMIL only, so it also animates inside `<img>`.
+- Phone start screen, top to bottom:
+  - name;
+  - the animation;
+  - what happens after Start;
+  - a bold "iPhone: tap Allow" box (iPhones only; on Android a one-line note instead);
+  - a big Start button;
+  - a "How does my phone feel my breathing?" section.
+- Laptop: a "How it works" panel with three parts: the animation plus why the phone has to sit like that; how the breathing is measured; steps for the presenter. It's open while nobody has joined and closes by itself when the first person joins. The "How it works" button opens it again.
+- Tests are silent: `?mute` on the host and `&mute` on phones turn off all sound (speech, chime, drone), and the test browser also runs with `--mute-audio`.

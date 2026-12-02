@@ -37,7 +37,7 @@ def main():
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     web = f"http://localhost:{httpd.server_address[1]}"
     dbg = 9334
-    chrome = subprocess.Popen([e2e.chrome_exe(), "--headless=new", f"--remote-debugging-port={dbg}", f"--user-data-dir={tempfile.mkdtemp(prefix='bt-chrome-')}",
+    chrome = subprocess.Popen([e2e.chrome_exe(), "--headless=new", "--mute-audio", f"--remote-debugging-port={dbg}", f"--user-data-dir={tempfile.mkdtemp(prefix='bt-chrome-')}",
         "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
         "--disable-backgrounding-occluded-windows", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ok = True
@@ -45,12 +45,12 @@ def main():
         for _ in range(50):
             try: urllib.request.urlopen(f"http://127.0.0.1:{dbg}/json/version"); break
             except OSError: time.sleep(0.2)
-        host = e2e.open_page(dbg, f"{web}/?secs=30")
+        host = e2e.open_page(dbg, f"{web}/?secs=30&mute")
         e2e.wait(host, "document.getElementById('relayPill').className.includes('on')", 40)
         join = host.js("window.__host.joinUrl")
 
         # no motion at all
-        p = e2e.open_page(dbg, join + "&auto&n=NoMotion", 390, 844)
+        p = e2e.open_page(dbg, join + "&auto&mute&n=NoMotion", 390, 844)
         e2e.wait(p, "!document.getElementById('noMotion').classList.contains('hidden')", 15)
         st = e2e.wait(host, "(() => { const p = [...window.__host.players.values()].find(p => p.last && p.last.n === 'NoMotion'); return p && p.last.sg === 'nomotion' ? 'nomotion' : ''; })()", 15)
         print("nomotion : help screen shown on the phone, laptop sees", st)
@@ -59,7 +59,7 @@ def main():
         # the rest: each must reach "ready"
         phones = {}
         for name, th0, amp, jit, kind in CASES:
-            ph = e2e.open_page(dbg, join + f"&auto&n={name}", 390, 844)
+            ph = e2e.open_page(dbg, join + f"&auto&mute&n={name}", 390, 844)
             e2e.wait(ph, "!!window.__phone", 15)
             ph.js(SIM % (th0, amp, jit, kind))
             phones[name] = ph

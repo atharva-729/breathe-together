@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 372" font-family="-apple-system, system-ui, Segoe UI, sans-serif">
+  <!-- How to hold the phone, animated at the app's own rhythm (breathe in 4 s, breathe out 6 s).
+       Side view: sitting upright, phone flat on the upper belly just below the ribs, palm on it.
+       Breathing in pushes the belly out, which tips the phone; that tip is what the phone measures.
+       The movement is exaggerated about 3x so it can be seen. SMIL only, so it also animates inside <img>. -->
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8b90a3"/>
+    </marker>
+  </defs>
+  <rect width="400" height="372" rx="16" fill="#11131a"/>
+  <text x="200" y="26" fill="#8b90a3" font-size="13" font-weight="700" text-anchor="middle" letter-spacing="1">WHERE TO HOLD THE PHONE</text>
+
+  <!-- chair -->
+  <g stroke="#343949" stroke-width="7" stroke-linecap="round" fill="none">
+    <path d="M38 78 L38 290"/><path d="M38 222 L170 222"/><path d="M160 222 L160 290"/>
+  </g>
+  <!-- upright guide along the back -->
+  <line x1="56" y1="44" x2="56" y2="214" stroke="#3dd6a3" stroke-width="2.5" stroke-dasharray="6 6"/>
+
+  <!-- belly: bulges forward when breathing in (scaled out from the spine) -->
+  <g transform="translate(80 0)"><g>
+    <animateTransform attributeName="transform" type="scale" values="1 1;1.32 1;1 1" keyTimes="0;0.4;1" dur="10s" repeatCount="indefinite"
+      calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"/>
+    <g transform="translate(-80 0)"><ellipse cx="100" cy="170" rx="22" ry="34" fill="#2c3242"/></g>
+  </g></g>
+  <!-- body -->
+  <g fill="#2c3242">
+    <circle cx="84" cy="62" r="20"/>
+    <rect x="76" y="78" width="14" height="14"/>
+    <!-- torso: straight back, chest, ribs; the belly front is the ellipse above -->
+    <path d="M62 94 Q64 86 80 86 Q104 88 114 108 Q122 126 116 142 L104 150 L100 206 L64 206 Z"/>
+    <!-- hips and thigh -->
+    <path d="M62 196 L170 198 Q182 200 182 210 L182 218 L62 218 Z"/>
+  </g>
+  <!-- lower leg and foot -->
+  <path d="M174 212 L180 284 L204 286" fill="none" stroke="#2c3242" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- upper arm and forearm, hand reaching to the phone -->
+  <path d="M82 98 Q78 140 92 172 L128 168" fill="none" stroke="#3a4153" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- phone + palm: top edge rests just below the ribs and stays there; the belly pushes the bottom out -->
+  <g>
+    <animateTransform attributeName="transform" type="rotate" values="-6 118 140;-17 118 140;-6 118 140" keyTimes="0;0.4;1" dur="10s"
+      repeatCount="indefinite" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"/>
+    <rect x="118" y="140" width="8" height="52" rx="2.5" fill="#5aa8ff"/>
+    <rect x="125" y="144" width="1.5" height="44" fill="#cfe4ff" opacity=".8"/>
+    <ellipse cx="133" cy="168" rx="7" ry="10" fill="#3a4153"/>
+  </g>
+
+  <!-- "not the chest" -->
+  <g stroke="#ff5a6a" stroke-width="3" stroke-linecap="round"><path d="M118 98 L128 108 M128 98 L118 108"/></g>
+
+  <!-- callouts -->
+  <g font-size="13.5" fill="#eef0f6">
+    <g fill="#3dd6a3" font-weight="700"><circle cx="232" cy="58" r="10"/><text x="232" y="63" text-anchor="middle" fill="#11131a" font-size="12">1</text></g>
+    <text x="250" y="56" font-weight="700" fill="#3dd6a3">Sit upright</text>
+    <text x="250" y="72" fill="#8b90a3" font-size="12">back straight</text>
+
+    <line x1="224" y1="106" x2="136" y2="103" stroke="#ff5a6a" stroke-width="1.5" marker-end="url(#ar)"/>
+    <text x="232" y="110" font-weight="700" fill="#ff5a6a">✗ Not on the chest</text>
+
+    <line x1="146" y1="152" x2="222" y2="150" stroke="#5aa8ff" stroke-width="1.5"/>
+    <g font-weight="700"><circle cx="232" cy="150" r="10" fill="#5aa8ff"/><text x="232" y="155" text-anchor="middle" fill="#11131a" font-size="12">2</text></g>
+    <text x="250" y="148" font-weight="700" fill="#5aa8ff">Phone flat on the</text>
+    <text x="250" y="164" font-weight="700" fill="#5aa8ff">upper belly</text>
+    <text x="250" y="180" fill="#8b90a3" font-size="12">just below the ribs,</text>
+    <text x="250" y="195" fill="#8b90a3" font-size="12">top edge up, screen out</text>
+
+    <g font-weight="700"><circle cx="232" cy="226" r="10" fill="#c792ff"/><text x="232" y="231" text-anchor="middle" fill="#11131a" font-size="12">3</text></g>
+    <text x="250" y="224" font-weight="700" fill="#c792ff">Palm resting on it</text>
+    <text x="250" y="240" fill="#8b90a3" font-size="12">so it moves with</text>
+    <text x="250" y="255" fill="#8b90a3" font-size="12">your belly, not your hand</text>
+  </g>
+
+  <!-- what's happening right now, and what the phone feels -->
+  <g font-size="15" font-weight="800">
+    <text x="20" y="318" fill="#5aa8ff">Breathe in: belly pushes the phone out
+      <animate attributeName="opacity" values="1;0" keyTimes="0;0.4" dur="10s" calcMode="discrete" repeatCount="indefinite"/></text>
+    <text x="20" y="318" fill="#ff9a5a" opacity="0">Breathe out: belly falls, phone tips back
+      <animate attributeName="opacity" values="0;1" keyTimes="0;0.4" dur="10s" calcMode="discrete" repeatCount="indefinite"/></text>
+  </g>
+  <text x="20" y="344" fill="#8b90a3" font-size="12">tilt the phone feels</text>
+  <rect x="130" y="334" width="250" height="12" rx="6" fill="#0a0b0e"/>
+  <rect x="130" y="334" width="20" height="12" rx="6" fill="#3dd6a3">
+    <animate attributeName="width" values="20;250;20" keyTimes="0;0.4;1" dur="10s" repeatCount="indefinite" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"/>
+  </rect>
+  <text x="380" y="364" fill="#5a5f70" font-size="10.5" text-anchor="end">movement exaggerated: a real breath tips it 2 to 8°</text>
+</svg>

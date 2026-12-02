@@ -130,6 +130,18 @@
   #howto img { width:100%; max-width:220px; display:block; margin:0 auto 6px; }
   #howto.compact > div { display:none; }
   button:disabled { opacity:.45; cursor:not-allowed; }
+  /* "How it works": fills the people area while nobody has joined, and on demand */
+  #explain { position:absolute; inset:14px; overflow:auto; background:#11131a; border:1px solid var(--line); border-radius:16px; padding:18px 22px; z-index:2; font-size:15.5px; }
+  #explain .why { margin-top:14px; }
+  #explain .ttl { font-size:24px; color:var(--ink); text-transform:none; letter-spacing:0; margin:0 0 12px; }
+  #explain .cols { display:grid; grid-template-columns:minmax(260px, 400px) minmax(280px, 1fr) minmax(260px, 340px); gap:24px; align-items:start; }
+  @media (max-width:1300px) { #explain .cols { grid-template-columns:minmax(240px, 360px) 1fr; } #explain .cols > :first-child { grid-row:span 2; } }
+  #explain img { width:100%; display:block; border-radius:14px; }
+  #explain h3 { font-size:17px; margin:0 0 6px; color:var(--accent); } #explain h3 + ul, #explain ul + h3 { margin-top:12px; }
+  #explain ul, #explain ol { margin:0; padding-left:20px; } #explain li { margin:6px 0; line-height:1.4; } #explain b { color:var(--ink); }
+  #explain .presenter { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  #explain .presenter h3 { color:var(--ok); }
+  #explainClose { position:absolute; top:12px; right:12px; padding:6px 14px; font-size:13px; }
   #beginAnyway { color:var(--warn); background:transparent; border:1px solid var(--warn); padding:9px 12px; font-size:13px; }
   #howto ol { margin:4px 0 0; padding-left:20px; } #howto li { margin:3px 0; } #howto b { color:var(--accent); }
   #end { position:absolute; inset:0; background:rgba(11,12,16,.9); display:flex; align-items:center; justify-content:center; z-index:3; }
@@ -149,6 +161,7 @@
     <button id="beginAnyway" class="hidden" title="Start now; whoever is still training joins in when they're done">Begin anyway</button>
     <label class="vol">Session <input type="range" id="lenSlider" min="15" max="300" step="5" value="120"> <b id="lenVal" style="color:var(--ink);min-width:110px">2 min</b></label>
     <button id="soundBtn" class="ghost">Start sound</button>
+    <button id="explainBtn" class="ghost">How it works</button>
     <label class="vol">Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
     <nav class="modes"><a class="cur" href="./">Session</a><a href="./?m=probe">Motion probe</a></nav>
     <span class="pill" id="relayPill">connecting&hellip;</span>
@@ -163,7 +176,7 @@
     <div id="joinUrl"></div>
   </div>
   <div id="howto">
-    <img src="img/phone-placement.svg" alt="Where to hold the phone: sitting upright, phone flat on the upper belly just below the ribs, screen facing out, palm lightly on it">
+    <img src="img/how-to-hold.svg" alt="Where to hold the phone, animated: sitting upright, phone flat on the upper belly just below the ribs, screen facing out, palm resting on it. Breathing in pushes the belly out and tips the phone.">
     <div>
     <h2 style="margin:0">How to join (about 30 seconds)</h2>
     <ol>
@@ -176,7 +189,41 @@
     </div>
   </div>
   </aside>
-  <div id="view"><canvas id="viz"></canvas></div>
+  <div id="view"><canvas id="viz"></canvas>
+    <div id="explain" class="hidden">
+      <button id="explainClose" class="ghost">Close</button>
+      <h2 class="ttl">How Breathe Together works</h2>
+      <div class="cols">
+        <div><img src="img/how-to-hold.svg" alt="Where to hold the phone, animated: sitting upright, phone flat on the upper belly just below the ribs, screen facing out, palm resting on it. Breathing in pushes the belly out and tips the phone.">
+          <div class="why"><h3>Why hold it like this</h3>
+      <ul>
+        <li><b>Upper belly, not chest:</b> calm breathing moves the belly; the chest hardly moves.</li>
+        <li><b>Flat, palm on it:</b> it has to move with your belly. Held in the air, it feels your hand instead.</li>
+        <li><b>Sit upright, keep still:</b> leaning or fidgeting tips the phone far more than a breath does.</li>
+      </ul></div></div>
+        <div>
+      <h3>How your phone feels your breathing</h3>
+      <ul>
+        <li>Breathing into your belly makes it rise and fall. A phone resting flat on it <b>tips by a few degrees</b> with every breath.</li>
+        <li>The phone's motion sensors (the ones that turn your screen sideways) feel that tilt. <b>No microphone, no camera.</b> Only a few numbers leave the phone: how full your lungs are, and whether you're sitting upright.</li>
+        <li>One <b>training breath</b> learns which way your phone tips and how far, so a small breath and a big one both count.</li>
+        <li>Each breath, the big screen compares the shape of your breath with the guide. Your <b>sync score is about timing</b>, not how deep you breathe.</li>
+      </ul>
+      
+        </div>
+        <div class="presenter">
+          <h3>For the presenter</h3>
+          <ol>
+            <li><b>Share this screen</b> (with sound, if you're on a call). Everyone scans the QR code on the left.</li>
+            <li>Their phones <b>talk them through</b> sitting upright and one training breath. Each person's bubble here shows which step they're on.</li>
+            <li>When everyone shows <b>"training done"</b>, the Begin button lights up. Pick a length (2 min works well), press <b>Begin</b>, then <b>Start sound</b>.</li>
+            <li>Someone stuck? Their bubble says why, and their phone shows how to fix it. <b>Begin anyway</b> starts without them; they join once they're ready.</li>
+          </ol>
+          <div class="sub">This panel closes by itself when the first person joins. Open it again with "How it works" at the top.</div>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="end" class="hidden">
     <div class="box">
       <h2>Group sync</h2>
@@ -234,6 +281,14 @@
   @keyframes flash { 0%, 50% { background:#5a1420; } 100% { background:#2a1216; } } .posture.flash { animation:flash .8s 2; }
   #fill { background:var(--in); }
   #nameCard.need { border-color:var(--warn); }
+  #voiceTxt:empty { display:none; }
+  .howimg { width:100%; display:block; border-radius:14px; margin:10px 0; }
+  .steps { margin:6px 0 0; padding-left:20px; } .steps li { margin:5px 0; }
+  .allow { border:2px solid var(--warn); background:#2a2412; }
+  .allow .allowT { font-size:20px; font-weight:800; color:var(--warn); margin-bottom:4px; }
+  .startbtn { font-size:20px; padding:18px; margin-top:4px; }
+  .how summary { font-weight:700; cursor:pointer; color:var(--accent); }
+  .how h3 { font-size:15px; margin:12px 0 4px; } .how ul { margin:0; padding-left:20px; } .how li { margin:5px 0; }
   #noMotion { justify-content:flex-start; overflow-y:auto; z-index:6; }
   #noMotion .prompt { font-size:26px; margin-top:10px; }
   #noMotion ol { margin:6px 0 0; padding-left:20px; } #noMotion li { margin:4px 0; }
@@ -249,13 +304,42 @@
     <div class="row" style="margin-bottom:0"><input type="text" id="name" placeholder="e.g. Sam" maxlength="24" autocomplete="off"></div>
     <div class="small hidden" id="nameNeed" style="color:var(--warn);margin-top:6px">Type your name so you can find yourself on the big screen. Or tap Start again to skip it.</div>
   </div>
+  <img class="howimg" src="img/how-to-hold.svg" alt="Where to hold the phone, animated: sitting upright, phone flat on the upper belly just below the ribs, screen facing out, palm resting on it. Breathing in pushes the belly out and tips the phone.">
   <div class="card">
-    <img src="img/phone-placement.svg" alt="Where to hold the phone: sitting upright, phone flat on the upper belly just below the ribs, screen facing out, palm lightly on it" style="width:min(240px, 100%);display:block;margin:0 auto 10px">
-    <p style="margin-top:0">Hold it like this: sitting upright, phone <b>flat on your upper belly just below the ribs</b>, top edge up, screen facing out, palm lightly on it.</p>
-    <p>Tap Start and allow motion access. After that the phone <b>talks you through everything</b>, so you can keep it on your belly without looking at it.</p>
-    <p class="small">Turn the volume up. iPhone: silent mode off.</p>
-    <button id="start" class="primary">Start</button>
+    <div class="lbl">What happens after you tap Start</div>
+    <ol class="steps">
+      <li>Your phone asks for motion access: tap <b>Allow</b>.</li>
+      <li>Put the phone on your belly as shown above. From then on it <b>talks to you</b>, so you don't need to look at it.</li>
+      <li>It checks you're sitting upright, then does <b>one training breath</b> with you: in for 4 s, out for 6 s.</li>
+      <li>"Training done": you show up on the big screen. The presenter starts the session for everyone.</li>
+    </ol>
+    <div class="small" style="margin-top:6px">Turn the volume up. iPhone: silent mode off.</div>
   </div>
+  <div class="card allow" id="allowIOS">
+    <div class="allowT">iPhone: tap &ldquo;Allow&rdquo;</div>
+    <div>Right after Start, a box asks to access <b>Motion &amp; Orientation</b>. Tap <b>Allow</b>, or the phone can't feel your breathing.</div>
+    <div class="small" style="margin-top:6px">Tapped &ldquo;Don't Allow&rdquo; by mistake? Close this tab and scan the code again: reloading won't ask again.</div>
+  </div>
+  <div class="card small hidden" id="allowAndroid">Android: usually nothing to allow. If the phone can't read its motion sensor, it tells you how to fix it.</div>
+  <button id="start" class="primary startbtn">Start</button>
+  <details class="card how">
+    <summary>How does my phone feel my breathing?</summary>
+    <div class="howbody">
+      <h3>How your phone feels your breathing</h3>
+      <ul>
+        <li>Breathing into your belly makes it rise and fall. A phone resting flat on it <b>tips by a few degrees</b> with every breath.</li>
+        <li>The phone's motion sensors (the ones that turn your screen sideways) feel that tilt. <b>No microphone, no camera.</b> Only a few numbers leave the phone: how full your lungs are, and whether you're sitting upright.</li>
+        <li>One <b>training breath</b> learns which way your phone tips and how far, so a small breath and a big one both count.</li>
+        <li>Each breath, the big screen compares the shape of your breath with the guide. Your <b>sync score is about timing</b>, not how deep you breathe.</li>
+      </ul>
+      <h3>Why hold it like this</h3>
+      <ul>
+        <li><b>Upper belly, not chest:</b> calm breathing moves the belly; the chest hardly moves.</li>
+        <li><b>Flat, palm on it:</b> it has to move with your belly. Held in the air, it feels your hand instead.</li>
+        <li><b>Sit upright, keep still:</b> leaning or fidgeting tips the phone far more than a breath does.</li>
+      </ul>
+    </div>
+  </details>
 </div>
 <div class="card small" id="voiceTxt" style="color:var(--ink)"></div>
 <div id="postureBox" class="hidden">

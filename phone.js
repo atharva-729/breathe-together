@@ -37,7 +37,8 @@
   $("name").addEventListener("input", () => { link.name = $("name").value.trim().slice(0, 24); try { localStorage.setItem("bt.name", link.name); } catch {} });
 
   // ---------- voice ----------
-  const canSpeak = "speechSynthesis" in window;
+  const MUTE = q.has("mute");   // tests: no voice, no chime, nothing out of the speakers
+  const canSpeak = "speechSynthesis" in window && !MUTE;
   let voice = null;
   function pickVoice() {
     if (!canSpeak) return;
@@ -106,7 +107,7 @@
     } catch (err) { denied = true; noMotionHelp(true); return; }
     window.addEventListener("devicemotion", onMotion);
     window.addEventListener("deviceorientation", onOrient);
-    try { audio = new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch {}   // posture chime (needs this tap)
+    if (!MUTE) try { audio = new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch {}   // posture chime (needs this tap)
     try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch {}
     started = true; startedAt = performance.now(); postureSince = startedAt;
     $("intro").classList.add("hidden"); $("postureBox").classList.remove("hidden"); $("postureStep").classList.remove("hidden");
@@ -117,6 +118,7 @@
   // ---------- no motion readings: say so out loud and show how to fix it, full screen ----------
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const inApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|Teams|LinkedIn|Snapchat|; wv\)/i.test(navigator.userAgent);
+  if (!isIOS) { $("allowIOS").classList.add("hidden"); $("allowAndroid").classList.remove("hidden"); }
   let helpShown = false;
   function noMotionHelp(show) {
     if (!show) { if (helpShown) { helpShown = false; $("noMotion").classList.add("hidden"); } return; }
