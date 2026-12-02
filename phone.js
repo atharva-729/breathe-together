@@ -91,7 +91,7 @@
   function ping() {   // spoken reminder (or a soft chime without speech), vibration where allowed (not iPhone), red flash
     try { if (navigator.vibrate) navigator.vibrate([120, 80, 120]); } catch {}
     flashUntil = performance.now() + 1600;
-    if (flow !== "ready") return;   // before that, the posture step talks on its own
+    if (flow !== "ready" || phase.ph === "done") return;   // before setup the posture step talks on its own; quiet after the session
     if (canSpeak) { say(postureSpeech(po), { queue: true }); return; }
     if (audio && audio.state === "running") {
       const t = audio.currentTime;

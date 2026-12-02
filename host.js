@@ -11,6 +11,7 @@
   const CYC = C.IN_S + C.OUT_S, CYCLES = Math.floor((+q.get("secs") || C.SESSION_S) / CYC);   // ?secs= only for quick tests
   const ST = ["joined", "setting up", "ready", "no motion readings"];
   const M = window.Motion;
+  const TRACE_MS = 15000;   // breath trace shown next to each person
 
   // ---------- room (from desk-band) ----------
   let room = R.cleanRoom(location.hash.slice(1));
@@ -66,7 +67,7 @@
     if (p) return p;
     joined++;
     p = { id, num: joined, color: COLORS[(joined - 1) % COLORS.length], seen: 0, last: null, b: 0, full: 0.5, with: false, silent: false,
-          hist: [], samples: [], cycles: [], first: null, warnings: 0, wasWarn: false };
+          hist: [], trace: [], samples: [], cycles: [], first: null, warnings: 0, wasWarn: false };
     p.el = document.createElement("div"); p.el.className = "pc"; p.el.style.setProperty("--c", p.color);
     p.el.innerHTML = `<div class="pc-h"><b class="nm"></b><span class="st"></span><span class="lag"></span></div>` +
       `<div class="meter"><i></i></div><div class="score"><span class="po"></span> <span class="sc"></span></div>`;
@@ -96,6 +97,7 @@
     if (m.po) { if (m.po[1] && !p.wasWarn) p.warnings++; p.wasWarn = !!m.po[1]; }
     const t = now - (C.LAG_COMP && m.rt ? m.rt / 2 : 0);   // when it happened on the phone, roughly
     // breathing with the guide right now: rising during "in", falling during "out"
+    p.trace.push([t, p.b]); while (p.trace.length && p.trace[0][0] < t - TRACE_MS) p.trace.shift();
     p.hist.push([t, p.b]); while (p.hist.length && p.hist[0][0] < t - C.WITH_WINDOW_S * 1000 - 300) p.hist.shift();
     const old = p.hist.find((h) => h[0] >= t - C.WITH_WINDOW_S * 1000), ph = phaseNow(t).ph;
     const change = old ? p.b - old[1] : 0;
@@ -271,8 +273,10 @@
     if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
     g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, H);
     const { act, outs } = grp;
-    const ph = phaseNow(), cx = W / 2, cy = H / 2, m = Math.min(W, H);
-    const r0 = m * 0.09, r1 = m * 0.24, ringR = m * 0.34;
+    const ph = phaseNow(), cx = W / 2, cy = H / 2 - 20, m = Math.min(W, H);
+    const BLOCK = 112, bubMax = Math.min(46, m * 0.06);                 // stats block under each bubble, biggest bubble
+    const ry = Math.max(80, Math.min(H * 0.34, H / 2 - BLOCK - bubMax - 10)), rx = Math.max(ry, Math.min(W * 0.36, W / 2 - 110));
+    const r1 = Math.min(m * 0.18, ry * 0.58), r0 = r1 * 0.4, ringR = ry;
     const warm = ph.ph === "out", cool = ph.ph === "in";
     harmGlow += ((harmony ? 1 : 0) - harmGlow) * 0.08;
 
@@ -295,35 +299,68 @@
 
     // cue: the word at the top, the countdown inside the shape
     if (ph.ph === "in" || ph.ph === "out") {
-      const big = Math.round(m * 0.075);
-      g2.textAlign = "center"; g2.textBaseline = "middle";
-      g2.fillStyle = warm ? "#ff9a5a" : "#5aa8ff"; g2.font = `800 ${big}px -apple-system, system-ui, sans-serif`;
-      g2.fillText(ph.ph === "in" ? "Breathe in" : "Breathe out", cx, Math.max(big * 0.8, cy - ringR - m * 0.09));
-      g2.fillStyle = "#14151a"; g2.font = `800 ${Math.round(r0 * 0.9)}px -apple-system, system-ui, sans-serif`;
+      g2.textAlign = "center"; g2.textBaseline = "top";
+      g2.fillStyle = warm ? "#ff9a5a" : "#5aa8ff"; g2.font = `800 46px -apple-system, system-ui, sans-serif`;
+      g2.fillText(ph.ph === "in" ? "Breathe in" : "Breathe out", cx, 8);
+      g2.textBaseline = "middle";
+      g2.fillStyle = "#14151a"; g2.font = `800 ${Math.round(r1 * 0.45)}px -apple-system, system-ui, sans-serif`;
       g2.fillText(String(Math.ceil(ph.left / 1000)), cx, cy);
     }
-    // one dot per player around the shape; size = how full their lungs are, solid ring when breathing with the guide
-    const list = [...players.values()];
+    // one bubble per person around the shape; size = how full their lungs are, solid ring when breathing with the guide.
+    // Their stats sit right under it: name, ready / posture, sync so far, and a live trace of their breathing (the belly
+    // going up and down) with the guide curve behind it.
+    const list = [...players.values()], now = performance.now(), F = "-apple-system, system-ui, sans-serif";
     list.forEach((p, i) => {
-      const a = -Math.PI / 2 + (i / Math.max(1, list.length)) * Math.PI * 2;
-      const x = cx + Math.cos(a) * ringR, y = cy + Math.sin(a) * ringR, rr = m * 0.018 + m * 0.045 * p.full;
-      g2.globalAlpha = p.silent ? 0.3 : 1;
+      // offset by half a step so nobody sits straight above the centre (their stats would cover the shape)
+      const a = -Math.PI / 2 + Math.PI / Math.max(1, list.length) + (i / Math.max(1, list.length)) * Math.PI * 2;
+      const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry, rr = bubMax * (0.35 + 0.65 * p.full);
+      const m2 = p.last || {}, ready = m2.st === 2 && !p.silent;
+      g2.globalAlpha = p.silent ? 0.35 : 1;
       g2.fillStyle = p.color + "55"; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.fill();
-      g2.lineWidth = p.with ? 4 : 1.5; g2.strokeStyle = p.color; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.stroke();
-      g2.fillStyle = "#eef0f6"; g2.font = `600 ${Math.max(11, Math.round(m * 0.022))}px -apple-system, system-ui, sans-serif`;
-      g2.fillText(nameOf(p), x, y + m * 0.07);
+      g2.lineWidth = p.with ? 5 : 1.5; g2.strokeStyle = p.color; g2.beginPath(); g2.arc(x, y, rr, 0, Math.PI * 2); g2.stroke();
+      let ty = y + bubMax + 8;
+      g2.textAlign = "center"; g2.textBaseline = "top";
+      g2.fillStyle = "#eef0f6"; g2.font = `700 19px ${F}`; g2.fillText(nameOf(p), x, ty); ty += 23;
+      // status: setting up / posture
+      const po = m2.po;
+      let st = p.silent ? ["not sending", "#8b90a3"] : !ready ? [ST[m2.st] || "joined", "#ffc23d"]
+        : po && !po[0] ? [`not upright (${po[2]}°)`, "#ff5a6a"] : ["ready · upright ✓", "#3dd6a3"];
+      if (p.warnings && ready) st = [st[0] + ` · ${p.warnings} posture warning${p.warnings > 1 ? "s" : ""}`, st[1]];
+      g2.fillStyle = st[1]; g2.font = `600 15px ${F}`; g2.fillText(st[0], x, ty); ty += 20;
+      // sync so far
+      const s = playerStats(p);
+      if (s.n) { g2.fillStyle = "#eef0f6"; g2.font = `700 16px ${F}`; g2.fillText(`sync ${s.sync} · ${s.done} of ${s.n} cycles in sync`, x, ty); }
+      ty += 22;
+      // breath trace (last 15 s): their breathing in their colour, the guide dashed behind it
+      const tw = 170, th = 34, tx = x - tw / 2;
+      g2.fillStyle = "rgba(255,255,255,.04)"; g2.fillRect(tx, ty, tw, th);
+      const X = (t) => tx + ((t - (now - TRACE_MS)) / TRACE_MS) * tw, Yb = (v) => ty + th / 2 - (Math.max(-1.2, Math.min(1.2, v)) / 1.2) * (th / 2 - 2);
+      if (sess.state === "running") {
+        g2.strokeStyle = "rgba(238,240,246,.35)"; g2.lineWidth = 1.5; g2.setLineDash([4, 4]); g2.beginPath();
+        for (let k = 0; k <= 60; k++) { const t = now - TRACE_MS + (k / 60) * TRACE_MS; if (t < sess.t0) continue; const v = guideAt(t) * 2 - 1; k && t - TRACE_MS / 60 >= sess.t0 ? g2.lineTo(X(t), Yb(v)) : g2.moveTo(X(t), Yb(v)); }
+        g2.stroke(); g2.setLineDash([]);
+      }
+      if (p.trace.length > 1) {
+        g2.strokeStyle = p.color; g2.lineWidth = 2; g2.beginPath();
+        p.trace.forEach(([t, v], k) => (k ? g2.lineTo(X(t), Yb(v)) : g2.moveTo(X(t), Yb(v))));
+        g2.stroke();
+      }
       g2.globalAlpha = 1;
     });
-    // top-left status, top-right live sync
-    g2.textAlign = "left"; g2.textBaseline = "top"; g2.fillStyle = "#8b90a3"; g2.font = "600 15px -apple-system, system-ui, sans-serif";
-    const status = ph.ph === "in" || ph.ph === "out" ? `Cycle ${ph.cyc} of ${CYCLES}` : sess.state === "done" ? "Session over" : players.size ? "Ready when you are: press Begin" : "Waiting for phones";
-    g2.fillText(status, 18, 16);
-    g2.fillText(`${outs} of ${act.length} breathing with the guide` + (harmony ? " · together ✓" : ""), 18, 38);
-    if (sess.state === "running") {
+    if (!list.length) { g2.textAlign = "center"; g2.textBaseline = "middle"; g2.fillStyle = "#8b90a3"; g2.font = `600 18px ${F}`; g2.fillText("No one yet: scan the code to join", cx, cy + r1 + 40); }
+    // top-left status, top-right live group sync (big enough to read on a shared screen)
+    g2.textAlign = "left"; g2.textBaseline = "top"; g2.fillStyle = "#8b90a3"; g2.font = `600 18px ${F}`;
+    const nReady = list.filter((p) => p.last && p.last.st === 2 && !p.silent).length;
+    const status = ph.ph === "in" || ph.ph === "out" ? `Cycle ${ph.cyc} of ${CYCLES}` : sess.state === "done" ? "Session over"
+      : list.length ? `${nReady} of ${list.length} ready · press Begin when everyone is` : "Waiting for people to join";
+    g2.fillText(status, 18, 14);
+    if (sess.state === "running") g2.fillText(`${outs} of ${act.length} breathing with the guide` + (harmony ? " · together ✓" : ""), 18, 40);
+    if (sess.state !== "idle") {
       const gs = groupScore();
-      g2.textAlign = "right"; g2.fillText("Group sync so far", W - 18, 16);
-      g2.fillStyle = "#3dd6a3"; g2.font = "800 34px -apple-system, system-ui, sans-serif"; g2.fillText(gs == null ? "–" : gs, W - 18, 36);
+      g2.textAlign = "right"; g2.fillText("Group sync", W - 18, 14);
+      g2.fillStyle = "#3dd6a3"; g2.font = `800 48px ${F}`; g2.fillText(gs == null ? "–" : gs, W - 18, 38);
     }
+    $("howto").classList.toggle("hidden", sess.state !== "idle");
     requestAnimationFrame(draw);
   }
   const easeInOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));

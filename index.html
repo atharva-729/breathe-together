@@ -90,102 +90,88 @@
   </div>
 </main>
 </template>
-<template id="v-host-session"><style>
-  :root { --bg:#0b0c10; --panel:#15171e; --line:#262a35; --ink:#eef0f6; --dim:#8b90a3; --ok:#3dd6a3; --warn:#ffc23d;
-          --accent:#5aa8ff; --in:#5aa8ff; --out:#ff9a5a; }
+<template id="v-host-session">
+<style>
+  :root { --bg:#0b0c10; --panel:#15171e; --line:#262a35; --ink:#eef0f6; --dim:#8b90a3; --ok:#3dd6a3; --warn:#ffc23d; --accent:#5aa8ff; --in:#5aa8ff; --out:#ff9a5a; }
   * { box-sizing:border-box; }
-  html, body { height:100%; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, system-ui, sans-serif; display:flex; flex-direction:column; }
-  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--line); }
+  html, body { height:100%; margin:0; }
+  body { background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, system-ui, sans-serif; display:flex; flex-direction:column; overflow:hidden; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 18px; border-bottom:1px solid var(--line); }
   h1 { font-size:20px; margin:0; } h2 { font-size:14px; margin:0 0 8px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
   .sub { color:var(--dim); font-size:13px; }
   .hdr-r { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  nav.modes { display:flex; gap:4px; } nav.modes a { color:var(--dim); text-decoration:none; font-size:13px; padding:5px 10px; border:1px solid var(--line); border-radius:8px; }
+  nav.modes a.cur { color:var(--ink); border-color:var(--accent); }
   button { font:inherit; color:#101218; background:var(--accent); border:0; border-radius:10px; padding:9px 16px; font-weight:700; cursor:pointer; }
   button.ghost { color:var(--ink); background:var(--panel); border:1px solid var(--line); }
   button.on { background:var(--ok); }
-  button:disabled { opacity:.4; cursor:default; }
+  #begin { font-size:17px; padding:10px 22px; }
   .pill { font-size:12px; padding:4px 10px; border-radius:20px; border:1px solid var(--line); color:var(--dim); white-space:nowrap; }
   .pill.on { color:var(--ok); border-color:var(--ok); } .pill.bad { color:var(--warn); border-color:var(--warn); }
   .vol { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:13px; }
-  main { flex:1; display:grid; grid-template-columns:320px minmax(0, 1fr); min-height:0; }
-  aside { border-right:1px solid var(--line); padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; }
-  #qr svg { width:100%; height:auto; background:#fff; border-radius:10px; display:block; }
-  .joinbox.small #qr { width:120px; margin:0 auto; }
-  .code { font-size:28px; font-weight:800; letter-spacing:4px; text-align:center; margin-top:6px; }
-  #joinUrl { font-size:11px; color:var(--dim); word-break:break-all; text-align:center; }
-  #begin { width:100%; font-size:18px; padding:14px; }
-  #players { display:flex; flex-direction:column; gap:8px; }
-  #empty { color:var(--dim); text-align:center; padding:16px; border:1px dashed var(--line); border-radius:12px; font-size:13px; }
-  .pc { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--c); border-radius:10px; padding:8px 10px; transition:opacity .3s; }
-  .pc.stale { opacity:.4; }
-  .pc-h { display:flex; align-items:baseline; gap:8px; }
-  .pc-h b { font-size:15px; } .pc-h .st { color:var(--dim); font-size:12px; } .pc-h .lag { margin-left:auto; color:var(--dim); font-size:11px; font-variant-numeric:tabular-nums; }
-  .meter { height:12px; background:#0a0b0e; border-radius:6px; overflow:hidden; margin-top:6px; position:relative; }
-  .meter i { display:block; height:100%; width:0; background:var(--c); opacity:.55; }
-  .meter.isout i { opacity:1; }
-  .po { font-size:12px; font-weight:700; } .po.ok { color:var(--ok); } .po.off { color:var(--warn); } .po.warn { color:#ff5a6a; }
-  .meter .thr { position:absolute; top:0; bottom:0; width:2px; background:var(--ink); opacity:.35; }
-  .pc .score { color:var(--dim); font-size:12px; margin-top:4px; font-variant-numeric:tabular-nums; min-height:16px; }
-  #stage { position:relative; min-height:0; }
+  #stage { position:relative; flex:1; min-height:0; }
   canvas#viz { position:absolute; inset:0; width:100%; height:100%; display:block; }
-  #end { position:absolute; inset:0; background:rgba(11,12,16,.92); display:flex; align-items:center; justify-content:center; }
-  #end .box { text-align:center; max-width:560px; width:90%; }
+  /* join card: small, bottom-left corner of the people screen; smaller still during a session */
+  .joinbox { position:absolute; left:14px; bottom:14px; width:190px; background:rgba(21,23,30,.92); border:1px solid var(--line); border-radius:14px; padding:10px; z-index:2; }
+  .joinbox.small { width:118px; padding:7px; }
+  .joinbox.small #joinUrl, .joinbox.small .jl { display:none; }
+  #qr svg { width:100%; height:auto; background:#fff; border-radius:8px; display:block; }
+  .code { font-size:22px; font-weight:800; letter-spacing:3px; text-align:center; margin-top:4px; }
+  .joinbox.small .code { font-size:15px; letter-spacing:2px; }
+  #joinUrl { font-size:10px; color:var(--dim); word-break:break-all; text-align:center; }
+  .jl { font-size:12px; color:var(--dim); text-align:center; margin-bottom:6px; }
+  /* how to hold the phone: bottom-centre while nobody has started */
+  #howto { position:absolute; left:50%; transform:translateX(-50%); bottom:14px; width:min(760px, calc(100% - 440px)); background:rgba(21,23,30,.92);
+           border:1px solid var(--line); border-radius:14px; padding:12px 16px; z-index:2; font-size:15px; }
+  #howto ol { margin:4px 0 0; padding-left:20px; } #howto li { margin:3px 0; } #howto b { color:var(--accent); }
+  #end { position:absolute; inset:0; background:rgba(11,12,16,.9); display:flex; align-items:center; justify-content:center; z-index:3; }
+  #end .box { text-align:center; max-width:620px; width:90%; }
   #end .big { font-size:120px; font-weight:800; line-height:1; color:var(--ok); }
-  #end table { width:100%; border-collapse:collapse; margin:20px 0; font-variant-numeric:tabular-nums; }
+  #end table { width:100%; border-collapse:collapse; margin:20px 0; font-variant-numeric:tabular-nums; font-size:18px; }
   #end th, #end td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; }
   #end th:first-child, #end td:first-child { text-align:left; }
-  #end th { color:var(--dim); font-weight:600; font-size:13px; }
+  #end th { color:var(--dim); font-weight:600; font-size:14px; }
   .hidden { display:none !important; }
-  footer { color:var(--dim); font-size:12px; line-height:1.5; }
+  #players, #empty, #count { display:none; }   /* player stats are drawn next to each bubble on the screen */
 </style>
-<style>
-  nav.modes { display:flex; gap:4px; } nav.modes a { color:var(--dim); text-decoration:none; font-size:13px; padding:5px 10px; border:1px solid var(--line); border-radius:8px; }
-  nav.modes a.cur { color:var(--ink); border-color:var(--accent); }
-</style>
-  <header>
-    <div><h1>Breathe Together</h1><div class="sub">Everyone breathes together, phone resting on the belly. No microphone, no camera: only a few numbers leave each phone.</div></div>
-    <div class="hdr-r">
-      <nav class="modes"><a class="cur" href="./">Session</a><a href="./?m=probe">Motion probe</a></nav>
-      <button id="soundBtn">Start sound</button>
-      <label class="vol">Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
-      <span class="pill" id="relayPill">connecting…</span>
+<header>
+  <div><h1>Breathe Together</h1><div class="sub">Everyone breathes together, phone resting on the belly. No microphone, no camera: only a few numbers leave each phone (relay: <span id="brokerName">&ndash;</span>).</div></div>
+  <div class="hdr-r">
+    <button id="begin">Begin (2 min)</button>
+    <button id="soundBtn" class="ghost">Start sound</button>
+    <label class="vol">Volume <input type="range" id="vol" min="0" max="100" value="70"></label>
+    <nav class="modes"><a class="cur" href="./">Session</a><a href="./?m=probe">Motion probe</a></nav>
+    <span class="pill" id="relayPill">connecting&hellip;</span>
+  </div>
+</header>
+<div id="stage">
+  <canvas id="viz"></canvas>
+  <div class="joinbox" id="joinbox">
+    <div class="jl">Scan to join</div>
+    <div id="qr"></div>
+    <div class="code" id="code">&ndash;</div>
+    <div id="joinUrl"></div>
+  </div>
+  <div id="howto">
+    <h2 style="margin:0">How to join (about 30 seconds)</h2>
+    <ol>
+      <li>Scan the code with your phone, tap <b>Start</b>, allow motion access. Volume up (iPhone: silent mode off).</li>
+      <li>Sit upright. Hold the phone <b>flat against your upper belly</b>, just below the ribs, screen facing out, palm lightly on it.</li>
+      <li>Don't look at the phone: <b>it talks you through it</b>. It fixes your posture, then a training breath ("breathe in&hellip; breathe out&hellip;").</li>
+      <li>When it says "Training done", you appear here as <b>ready</b>. Then press <b>Begin</b>.</li>
+    </ol>
+    <div class="sub" id="beginHint" style="display:none"></div>
+  </div>
+  <div id="end" class="hidden">
+    <div class="box">
+      <h2>Group sync</h2>
+      <div class="big" id="endScore">&ndash;</div>
+      <table><thead><tr><th>Player</th><th>Cycles in sync</th><th>Sync</th></tr></thead><tbody id="endRows"></tbody></table>
+      <button id="again">New session</button>
     </div>
-  </header>
-  <main>
-    <aside>
-      <div class="card joinbox" id="joinbox">
-        <div id="qr"></div>
-        <div class="code" id="code">–</div>
-        <div id="joinUrl"></div>
-      </div>
-      <div>
-        <button id="begin">Begin (2 min)</button>
-        <div class="sub" id="beginHint" style="margin-top:6px">Each person: scan the code, tap Start, sit upright with the phone flat on the upper belly, do the 10-second setup. Then Begin.</div>
-      </div>
-      <div>
-        <h2>Players <span id="count"></span></h2>
-        <div id="empty">No one yet. Scan the code with a phone.</div>
-        <div id="players"></div>
-      </div>
-      <footer>
-        Phones and this page meet through a free public relay (MQTT, <span id="brokerName">–</span>) using the room code.
-        Each phone sends how full its owner's lungs are (from the phone's tilt) and whether they're sitting upright, about 12 times a second. Nothing is recorded.
-      </footer>
-    </aside>
-    <div id="stage">
-      <canvas id="viz"></canvas>
-      <div id="end" class="hidden">
-        <div class="box">
-          <h2>Group sync</h2>
-          <div class="big" id="endScore">–</div>
-          <table><thead><tr><th>Player</th><th>Cycles completed</th><th>Sync</th></tr></thead><tbody id="endRows"></tbody></table>
-          <button id="again">New session</button>
-        </div>
-      </div>
-    </div>
-  </main>
-
+  </div>
+  <span id="count"></span><div id="empty"></div><div id="players"></div>
+</div>
 </template>
 <template id="v-phone-probe">
 <link rel="stylesheet" href="phone.css">

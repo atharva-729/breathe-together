@@ -106,3 +106,13 @@ The mic version could not catch quiet breathers and cannot hear breathing in at 
   - every "Breathe in / Breathe out" of the session, posture reminders, and the score at the end.
 - On iPhone, speech has to start inside a tap, so Start speaks a short "Okay." first. The ringer switch must be off.
 - Headless test: the simulated phone went from upright to setup with no tap; sync per cycle 94 / 100 / 100, follower 100 / 100 / 97, random 80 / 0 / 63.
+
+## People screen (laptop)
+
+- Feedback: show only the screen with the people, with each person's stats in and around their circle, and show the belly moving.
+- Changes:
+  - The side list is gone. The screen is the centre shape with one bubble per person around it.
+  - Under each bubble: name, ready/posture, sync so far, and a 15 s trace of their breathing (`b`) over the dashed guide.
+  - Begin is in the header. The QR card is small, in the bottom-left corner.
+  - Before anyone begins, a "How to join" box sits at the bottom of the screen.
+- Headless test: SimPhone 94 / 100 / 100, follower 99 / 99 / 97, random 84 / 0 / 80.

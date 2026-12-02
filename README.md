@@ -14,11 +14,12 @@ One page for everything: **https://atharva-729.github.io/breathe-together/**
    - It tells you how to fix your posture ("You're leaning back. Sit up straight.") until you're upright, then says "You're upright now. Let's do the training breath."
    - **Training breath (10 s):** it says "Breathe in…" (4 s) and "Breathe out…" (6 s). The phone learns which way and how far your breath tips it. If it couldn't feel the breath, it says so and tries again on its own.
    - If posture reads wrong for someone (phones sit tilted on some bellies), they can tap **I'm sitting upright now: use this**.
-   - The person appears in the laptop's player list with a live "lungs" bar and their posture.
+   - The person appears on the laptop screen as a bubble, with their name, ready/posture status and a live trace of their belly moving.
 3. **Laptop:** press **Begin**. That starts a 2-minute guided session of 12 cycles: **breathe in 4 s, breathe out 6 s**. Every phone says "Breathe in" / "Breathe out" at each change; the cue and countdown also show on the laptop.
 4. **During the session:**
    - The central shape fills as the group breathes in and empties as it breathes out. A dashed ring shows where it should be.
-   - Each player has a dot whose size is how full their lungs are. The dot gets a solid ring when they're breathing with the guide.
+   - Each person has a bubble around the shape. Its size is how full their lungs are, and it gets a thick ring when they're breathing with the guide.
+   - Their stats sit right under the bubble: name, posture, sync so far ("sync 94 · 2 of 3 cycles in sync"), and a 15 s trace of their belly moving, drawn over the dashed guide curve.
    - A soft drone swells and brightens with the group's breath. When most people breathe with the guide, a harmony joins in.
    - If someone's posture stays off for more than 5 s, their phone tells them how to fix it (and vibrates on Android).
 5. **End:** a group sync score (0–100), and for each player how many cycles they were in sync. Each phone also says its own score.
